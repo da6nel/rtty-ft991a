@@ -97,6 +97,9 @@ namespace Rtty.Decoding
 
         public IReadOnlyDictionary<string, int> SessionCalls => _sessionCalls;
 
+        /// <summary>Erkannte Rufzeichen vergessen (Knopf „Leeren“, nach dem Loggen).</summary>
+        public void ClearSession() => _sessionCalls.Clear();
+
         private List<ShownChar> Correct(List<VotedChar> w)
         {
             var res = new List<ShownChar>();

@@ -277,6 +277,7 @@ namespace Rtty.App
             }
             catch (Exception ex) { _text.AddInfo("· Contest-Log: " + ex.Message); return; }
             _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Logged);
+            _st.Corrector.ClearSession(); UpdateCallChips();
             if (_s.ExchNr) _s.ContestNr = nr + 1;
             try { _s.Save(); } catch { }
             _logCalls.Add(call);

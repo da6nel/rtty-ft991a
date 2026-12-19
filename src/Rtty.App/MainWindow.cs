@@ -341,7 +341,8 @@ namespace Rtty.App
             var head = new DockPanel { Height = 42, Margin = new Thickness(16, 0, 8, 0) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             var clear = Ui.Btn("✕ Leeren");
-            clear.Click += (_, _) => { _text.Clear(); _compare.Clear(); };
+            clear.Click += (_, _) => { _text.Clear(); _compare.Clear(); _st.Corrector.ClearSession(); UpdateCallChips(); };
+            ToolTip.SetTip(clear, "Leert den Text, den Vergleich und die erkannten Rufzeichen");
             _bCompare.Click += (_, _) => { _compare.IsVisible = !_compare.IsVisible; Ui.Toggle(_bCompare, _compare.IsVisible); };
             Ui.Toggle(_bCompare, true);
             ToolTip.SetTip(_bCompare, "Die drei Decoder einzeln; rot = von der Abstimmung überstimmt");
@@ -667,6 +668,7 @@ namespace Rtty.App
             {
                 MainLog.Add(q);
                 _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Logged);
+                _st.Corrector.ClearSession(); UpdateCallChips();
                 _ = UploadQsoAsync(q);
                 _logbook?.Reload();
                 _logCalls.Add(c);
