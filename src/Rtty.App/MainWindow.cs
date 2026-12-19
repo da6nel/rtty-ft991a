@@ -66,6 +66,8 @@ namespace Rtty.App
         private readonly DecodeView _text = new();
         private readonly CompareView _compare = new() { Height = 72 };
         private readonly Button _bCompare = Ui.Btn("Vergleich");
+        private readonly Button _bCluster = Ui.Btn("Cluster");
+        private Rtty.Spots.ClusterClient? _cluster;
         private readonly Button _bRecord = Ui.Btn("● Rec");
         private static readonly IBrush RecRed = Brushes.IndianRed;
         private readonly WrapPanel _calls = new() { Orientation = Orientation.Horizontal };
@@ -107,6 +109,7 @@ namespace Rtty.App
 
             Content = Build();
             ApplyToggles();
+            StartCluster();
             RefreshMacros();
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -123,7 +126,7 @@ namespace Rtty.App
                 UpdateRig();
                 _input.Focus();
             };
-            Closing += (_, _) => { _timer.Stop(); try { _s.Save(); } catch { } _st.Dispose(); };
+            Closing += (_, _) => { _timer.Stop(); try { _s.Save(); } catch { } _cluster?.Dispose(); _st.Dispose(); };
             KeyDown += OnKey;
         }
 
@@ -357,6 +360,29 @@ namespace Rtty.App
 
         private bool _cmpRoom = true;
 
+        /// <summary>DX-Cluster (neu) verbinden oder trennen, wie in CWKey.</summary>
+        private void StartCluster()
+        {
+            _cluster?.Dispose();
+            _cluster = null;
+            Ui.Toggle(_bCluster, _s.ClusterOn);
+            if (!_s.ClusterOn || string.IsNullOrWhiteSpace(_s.ClusterHost)) { _water.Spots = new(); return; }
+            _cluster = new Rtty.Spots.ClusterClient(_s.ClusterHost.Trim(), _s.ClusterPort, _s.MyCall);
+            _cluster.Start();
+        }
+
+        /// <summary>Spots im sichtbaren Bereich in Tonfrequenzen umrechnen (DATA-LSB: Ton = Anzeige − HF).</summary>
+        private void UpdateSpots()
+        {
+            long dial = _st.Rig.FreqA;
+            if (_cluster == null || dial <= 0) { if (_water.Spots.Count > 0) _water.Spots = new(); return; }
+            bool lsb = _water.Lsb;
+            long lo = lsb ? dial - 3300 : dial + 100, hi = lsb ? dial - 100 : dial + 3300;
+            _water.Spots = _cluster.Spots(lo, hi).Select(sp => ((double)(lsb ? dial - sp.FrequencyHz : sp.FrequencyHz - dial), sp.Call)).ToList();
+            string st = _cluster.Status;
+            ToolTip.SetTip(_bCluster, "DX-Cluster an/aus: Spots hellblau ◆ im Wasserfall, Klick darauf stimmt ab. " + (st.Length > 0 ? st : "") + " · Adresse: ⚙ › Logbuch");
+        }
+
         private Control BuildBottom()
         {
             var g = new Grid();
@@ -371,7 +397,9 @@ namespace Rtty.App
             _bRecord.Foreground = RecRed;
             _bRecord.Click += (_, _) => ToggleRecord();
             ToolTip.SetTip(_bRecord, "Empfang als WAV aufnehmen (für die Testbank und das Nachtraining)");
-            btns.Children.Add(_bCompare); btns.Children.Add(_bRecord); btns.Children.Add(clear);
+            _bCluster.Click += (_, _) => { _s.ClusterOn = !_s.ClusterOn; try { _s.Save(); } catch { } StartCluster(); };
+            ToolTip.SetTip(_bCluster, "DX-Cluster an/aus: Spots hellblau ◆ im Wasserfall, Klick darauf stimmt ab. Adresse und Port: ⚙ › Logbuch");
+            btns.Children.Add(_bCluster); btns.Children.Add(_bCompare); btns.Children.Add(_bRecord); btns.Children.Add(clear);
             DockPanel.SetDock(btns, Dock.Right);
             head.Children.Add(btns);
             head.Children.Add(new TextBlock { Text = "DEKODIERT · ABSTIMMUNG A/B/C", FontSize = 11, LetterSpacing = 0.6, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center });
@@ -467,6 +495,7 @@ namespace Rtty.App
             _tick++;
             _st.Tick();
             CqTick();
+            if (_tick % 10 == 0) UpdateSpots();
             var es = _st.Status;
             _water.Now = es.Time;
             _water.Mark = _s.Mark; _water.Space = _s.Space; _water.Baud = _s.Baud;
@@ -816,6 +845,7 @@ namespace Rtty.App
             if (res == null) return;
             _s = res;
             MainLog.Custom = _s.LogFile;
+            StartCluster();
             try { _s.Save(); } catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); }
             RefreshMacros();
             ApplyToggles();

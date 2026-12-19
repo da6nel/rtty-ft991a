@@ -31,7 +31,8 @@ namespace Rtty.App
         private readonly TextBox _cId, _cTitle, _cNr, _cZone, _cText;
         private readonly CheckBox _cExNr, _cExZone, _cExTime;
         private readonly TextBox _logFile, _exportDir, _qrzKey, _hrdCall, _hrdCode;
-        private readonly CheckBox _qrzOn, _hrdOn, _cqAnswer, _cqBanks;
+        private readonly CheckBox _qrzOn, _hrdOn, _cqAnswer, _cqBanks, _clOn;
+        private readonly TextBox _clHost, _clPort;
         private readonly NumericUpDown _cqPause, _cqMax, _cqMin;
         private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
@@ -172,13 +173,18 @@ namespace Rtty.App
             _hrdCall = Ui.Input(s.HrdLogCall, "leer = eigenes Rufzeichen", 13); _hrdCall.Width = 380;
             _hrdCode = Ui.Input(s.HrdLogCode, "Upload-Code von HRDLog.net", 13); _hrdCode.Width = 380; _hrdCode.PasswordChar = '•';
             StackPanel Line(Control a, Control b) => new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { a, b } };
+            _clOn = Check("DX-Cluster-Spots im Wasserfall zeigen", s.ClusterOn);
+            _clHost = Ui.Input(s.ClusterHost, "127.0.0.1", 13); _clHost.Width = 240;
+            _clPort = Ui.Input(s.ClusterPort.ToString(CultureInfo.InvariantCulture), "7373", 13); _clPort.Width = 100;
             var logbook = Form(
                 ("Logbuch-Datei", Line(_logFile, logPick)),
                 ("", Hint("Leer lassen für die Standard-Datei. Eine vorhandene ADIF-Datei (z. B. aus CWKey) kann hier gewählt werden; neue QSOs werden angehängt.")),
                 ("Export-Pfad", Line(_exportDir, dirPick)),
                 ("", Hint("Mit Export-Pfad speichert „Exportieren“ im Logbuch-Fenster direkt dort (Dateiname Rufzeichen_Datum). „Speichern unter …“ wählt Ort und Name immer frei.")),
                 ("", _qrzOn), ("QRZ API-Schlüssel", _qrzKey),
-                ("", _hrdOn), ("HRDLog Rufzeichen", _hrdCall), ("HRDLog Upload-Code", _hrdCode));
+                ("", _hrdOn), ("HRDLog Rufzeichen", _hrdCall), ("HRDLog Upload-Code", _hrdCode),
+                ("", _clOn), ("Cluster-Adresse", _clHost), ("Cluster-Port", _clPort),
+                ("", Hint("Wie in CWKey: der Cluster-Server in Log4OM (127.0.0.1, Port 7373) oder ein beliebiger DX-Spider-Cluster, z. B. dxc.dxsummit.fi:8000. Angemeldet wird mit deinem Rufzeichen.")));
 
             var tabs = new TabControl
             {
@@ -253,6 +259,9 @@ namespace Rtty.App
             s.ContestRcvdFields = int.TryParse(_cRcvd.SelectedItem as string, out int rf) ? rf : 1;
             s.CqPauseS = (int)(_cqPause.Value ?? 5); s.CqMaxCalls = (int)(_cqMax.Value ?? 10); s.CqMaxMin = (int)(_cqMin.Value ?? 10);
             s.CqStopOnAnswer = _cqAnswer.IsChecked == true; s.CqAllBanks = _cqBanks.IsChecked == true;
+            s.ClusterOn = _clOn.IsChecked == true;
+            s.ClusterHost = (_clHost.Text ?? "").Trim();
+            if (int.TryParse(_clPort.Text, out int clp) && clp > 0 && clp < 65536) s.ClusterPort = clp;
             s.LogFile = (_logFile.Text ?? "").Trim();
             s.AdifExportFolder = (_exportDir.Text ?? "").Trim();
             s.QrzOn = _qrzOn.IsChecked == true; s.QrzApiKey = (_qrzKey.Text ?? "").Trim();

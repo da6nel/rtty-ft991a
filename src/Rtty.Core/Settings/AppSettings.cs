@@ -127,6 +127,11 @@ namespace Rtty.Settings
         public string HrdLogCall { get; set; } = "";
         public string HrdLogCode { get; set; } = "";
 
+        // ---- DX-Cluster (wie CWKey: meist der Cluster-Server in Log4OM, sonst DX Spider o. Ä.)
+        public bool ClusterOn { get; set; } = true;
+        public string ClusterHost { get; set; } = "127.0.0.1";
+        public int ClusterPort { get; set; } = 7373;
+
         // ---- Contest (Ebene 3)
         public string ContestPreset { get; set; } = "okdx";
         public string ContestId { get; set; } = "OK-DX-RTTY";

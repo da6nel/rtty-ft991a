@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -64,6 +65,11 @@ namespace Rtty.App.Controls
 
         /// <summary>Klick: neue Mark-Frequenz (Hz), schon auf das Signal eingerastet.</summary>
         public event Action<double>? MarkClicked;
+
+        /// <summary>DX-Cluster-Spots als (Tonfrequenz in Hz, Rufzeichen): hellblau ◆ oben im Wasserfall, Klick stimmt darauf ab.</summary>
+        public List<(double Hz, string Call)> Spots { get; set; } = new();
+        private readonly List<(Rect R, double Hz)> _spotRects = new();
+        private static readonly Color ClusterColor = Color.FromRgb(90, 210, 255);
 
         private double WaterTop => ScaleH + SpecH;
         private double StripH => LetterH + BitsH + 4;
@@ -134,7 +140,12 @@ namespace Rtty.App.Controls
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
-            if (_down is { } d && !_panning) MarkClicked?.Invoke(Snap(Hz(d.X)));
+            if (_down is { } d && !_panning)
+            {
+                // Klick auf ein Cluster-Schild: auf das Signal dort abstimmen (Mark/Space-Paar in der Nähe suchen)
+                var hit = _spotRects.FirstOrDefault(r => r.R.Contains(d));
+                MarkClicked?.Invoke(hit.R.Width > 0 ? Snap(hit.Hz) : Snap(Hz(d.X)));
+            }
             _down = null; _panning = false;
             Cursor = Cursor.Default;
             e.Pointer.Capture(null);
@@ -193,6 +204,7 @@ namespace Rtty.App.Controls
             ctx.DrawLine(new Pen(new SolidColorBrush(Ui.Mark, 0.8), 1.2), new Point(xm, y0), new Point(xm, y1));
             ctx.DrawLine(new Pen(new SolidColorBrush(Ui.Space, 0.8), 1.2), new Point(xs, y0), new Point(xs, y1));
             if (Transmitting) ctx.DrawText(Text("SENDEN", 13, Ui.OnAir, true), new Point(8, WaterTop + 6));
+            DrawSpots(ctx, w);
             DrawLetters(ctx, w, y1 + 2);
         }
 
@@ -281,6 +293,31 @@ namespace Rtty.App.Controls
                 _dirty = false;
             }
             ctx.DrawImage(_bmp, new Rect(0, WaterTop, pw, ph));
+        }
+
+        private void DrawSpots(DrawingContext ctx, double w)
+        {
+            _spotRects.Clear();
+            if (Spots.Count == 0) return;
+            var brush = new SolidColorBrush(ClusterColor);
+            var shade = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0));
+            var rowEnd = new double[3] { double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity };
+            foreach (var (hz, call) in Spots.OrderBy(sp => X(sp.Hz)))
+            {
+                double x = X(hz);
+                if (x < 0 || x > w) continue;
+                var ft = Text("◆" + call, 11, ClusterColor, true);
+                double lx = Math.Clamp(x - 5, 0, Math.Max(0, w - ft.Width - 2));
+                int row = Array.FindIndex(rowEnd, e => lx > e + 4);
+                if (row < 0) continue;   // kein Platz: lieber weglassen als überlappen
+                rowEnd[row] = lx + ft.Width;
+                double y = WaterTop + 4 + row * (ft.Height + 2);
+                var r = new Rect(lx - 2, y, ft.Width + 4, ft.Height);
+                ctx.FillRectangle(shade, r);
+                ctx.DrawText(ft, new Point(lx, y));
+                ctx.DrawLine(new Pen(brush, 1), new Point(x, WaterTop), new Point(x, y));
+                _spotRects.Add((r, hz));
+            }
         }
 
         private void DrawLetters(DrawingContext ctx, double w, double top)
