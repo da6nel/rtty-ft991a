@@ -59,7 +59,7 @@ namespace Rtty.Decoding
         };
 
         private static readonly Regex CallShape = new(@"^(?:[A-Z0-9]{1,4}/)?(?:[A-Z]{1,2}[0-9]|[0-9][A-Z]{1,2}[0-9]?|[A-Z][0-9][A-Z]?)[0-9]?[A-Z]{1,4}(?:/[A-Z0-9]{1,4})?$", RegexOptions.Compiled);
-        private const string LikelyFigs = "0123456789/?.";
+        private const string LikelyFigs = "0123456789/?.-";   // „-“: Contest-Austausch wie 599-14-14
         private const string QwertyDigits = "QWERTYUIOP";
 
         /// <summary>Ein Zeichen der Abstimmung hinein; was fertig ist (ganze Wörter), heraus.</summary>
@@ -142,7 +142,9 @@ namespace Rtty.Decoding
             if (start < 0) return false;
             if (w.Skip(start).Any(c => !c.Fig)) return false;              // mitten im Wort zurück auf Buchstaben: echt
             string figs = new string(w.Skip(start).Select(c => c.C).ToArray());
-            if (figs.All(c => LikelyFigs.IndexOf(c) >= 0)) return false;   // Ziffern, „/“, „?“: echt
+            if (figs.All(c => LikelyFigs.IndexOf(c) >= 0)) return false;   // Ziffern, „/“, „?“, „-“: echt
+            int nd = figs.Count(char.IsDigit);
+            if (nd >= 3 && nd * 2 >= figs.Length) return false;          // überwiegend Ziffern: echt (z. B. 599-14-1( )
             string head = new string(w.Take(start).Select(c => c.C).ToArray());
             var candidates = new List<string>();
             // a) alles ab start war Buchstaben; b) die Ziffern am Anfang waren echt (Rufzeichen „DL1“ + verlorenes LTRS)
@@ -171,7 +173,8 @@ namespace Rtty.Decoding
         {
             if (Words.Contains(w) || KnownCalls.Contains(w) || _sessionCalls.ContainsKey(w)) return 4;
             if (IsCall(w)) return 3;
-            if (w.Length >= 2 && w.All(char.IsLetter) && w.Any(c => "AEIOUY".IndexOf(c) >= 0)) return 2;
+            // ein kurzes Wort mit Vokal; lange Buchstabenketten sind eher Zufall
+            if (w.Length is >= 2 and <= 6 && w.All(char.IsLetter) && w.Any(c => "AEIOUY".IndexOf(c) >= 0)) return 2;
             return 0;
         }
 

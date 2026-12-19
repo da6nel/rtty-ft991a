@@ -34,6 +34,16 @@ namespace Rtty.Tests
             Assert.Equal("599 73 14085", cc.CorrectAll(H.Voted("599 73 14085")));
         }
 
+        [Theory]
+        [InlineData("599-14-14-14")]   // echter Contest-Austausch (OK DX RTTY, Mitschnitt vom FT-991A)
+        [InlineData("599-14-14-")]
+        [InlineData("1FS")]
+        public void Contest_exchange_stays_figures(string t)
+        {
+            var cc = new ContextCorrector();
+            Assert.Equal(t, cc.CorrectAll(H.Voted(t)));
+        }
+
         [Fact]
         public void Lost_FIGS_after_UR_gives_digits()
         {
