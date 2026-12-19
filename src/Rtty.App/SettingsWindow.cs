@@ -101,7 +101,7 @@ namespace Rtty.App
             NumericUpDown N(int v, int min, int max) => new() { Value = v, Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = 120, FontFamily = Ui.Mono };
             _cqPause = N(s.CqPauseS, 2, 60); _cqMax = N(s.CqMaxCalls, 1, 99); _cqMin = N(s.CqMaxMin, 1, 60);
             _cqAnswer = Check("Stoppen, sobald jemand antwortet", s.CqStopOnAnswer);
-            _cqBanks = Check("Auch F1 der Ebenen 2 und 3", s.CqAllBanks);
+            _cqBanks = Check("Auch F1 der Ebene 2 (Ragchew) – Ebene 1 und Contest immer", s.CqAllBanks);
             mac.Children.Add(new TextBlock { Text = "CQ-Automatik (↻ in F1, Umschalt + F1)", FontWeight = FontWeight.Bold, Foreground = Ui.B(Ui.Accent), Margin = new Thickness(0, 10, 0, 2) });
             StackPanel Row(string label, Control c) => new() { Orientation = Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = label, Width = 220, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center }, c } };
             mac.Children.Add(Row("Pause zwischen den Rufen (s)", _cqPause));

@@ -58,6 +58,35 @@ namespace Rtty.Rig
             return b.InCw(hz) ? BandZone.Cw : BandZone.Other;
         }
 
+        /// <summary>
+        /// RTTY-/Digimode-Bereiche (schmalbandige Digitalarten) nach IARU-Region-1-HF-Bandplan 2020, je Band.
+        /// 60 m hat keinen eigenen Bereich. Contests weichen oft aus (z. B. 40 m bis 7.100), das zeigt die Anzeige nur als Hinweis.
+        /// </summary>
+        private static readonly Dictionary<string, (long Low, long High)> RttySeg = new()
+        {
+            ["160 m"] = (1_838_000, 1_843_000),
+            ["80 m"] = (3_570_000, 3_600_000),
+            ["40 m"] = (7_040_000, 7_050_000),
+            ["30 m"] = (10_130_000, 10_150_000),
+            ["20 m"] = (14_070_000, 14_099_000),
+            ["17 m"] = (18_095_000, 18_109_000),
+            ["15 m"] = (21_070_000, 21_110_000),
+            ["12 m"] = (24_915_000, 24_929_000),
+            ["10 m"] = (28_070_000, 28_190_000),
+            ["6 m"] = (50_300_000, 50_400_000),
+        };
+
+        /// <summary>RTTY-Bereich des Bandes oder null.</summary>
+        public static (long Low, long High)? RttyRange(Band b) => RttySeg.TryGetValue(b.Name, out var r) ? r : null;
+
+        /// <summary>Liegt das Mark-Signal (HF) im RTTY-Bereich? null = Band ohne RTTY-Bereich oder außerhalb der Bänder.</summary>
+        public static bool? InRtty(long hz)
+        {
+            var b = Find(hz);
+            if (b == null || RttyRange(b) is not { } r) return null;
+            return hz >= r.Low && hz <= r.High;
+        }
+
         /// <summary>Lage im Band von 0 (untere Grenze) bis 1 (obere Grenze).</summary>
         public static double Position(Band b, long hz) => Math.Clamp((hz - b.LowHz) / (double)Math.Max(1, b.HighHz - b.LowHz), 0, 1);
 

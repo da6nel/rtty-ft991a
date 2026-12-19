@@ -96,8 +96,8 @@ namespace Rtty.App
             return _cqBar;
         }
 
-        /// <summary>Darf F1 der aktuellen Ebene wiederholen?</summary>
-        private bool CqAllowedHere => _s.MacroBank == 0 || _s.CqAllBanks;
+        /// <summary>Darf F1 der aktuellen Ebene wiederholen? Ebene 1 und Contest immer, Ragchew nur mit Schalter.</summary>
+        private bool CqAllowedHere => _s.MacroBank != 1 || _s.CqAllBanks;
 
         private void ToggleCq()
         {
@@ -108,7 +108,7 @@ namespace Rtty.App
         private void StartCq()
         {
             int idx = Math.Clamp(_s.MacroBank, 0, Settings.AppSettings.BankCount - 1) * 8;
-            if (!CqAllowedHere) { _text.AddInfo("· CQ-Automatik nur auf Ebene 1 (⚙ › Makros)"); UpdateCqLook(); return; }
+            if (!CqAllowedHere) { _text.AddInfo("· CQ-Automatik auf Ebene 2 ist aus (⚙ › Makros)"); UpdateCqLook(); return; }
             if (idx >= _s.Macros.Count || string.IsNullOrWhiteSpace(_s.Macros[idx].Text)) { UpdateCqLook(); return; }
             if (!_st.Rig.Ready) { _text.AddInfo("· CQ-Automatik: Funkgerät nicht verbunden"); UpdateCqLook(); return; }
             if (!TxAllowed()) { UpdateCqLook(); return; }

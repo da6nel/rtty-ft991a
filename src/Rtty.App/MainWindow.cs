@@ -33,6 +33,8 @@ namespace Rtty.App
         private readonly TextBlock _vfoLabel = Ui.Label("VFO A · RX");
         private readonly TextBlock _markRf = new() { FontFamily = Ui.Mono, FontSize = 11, Foreground = Ui.B(Ui.Dim) };
         private readonly TextBlock _band = Ui.MonoText("—", 17, true);
+        private readonly TextBlock _rttyZone = new() { FontSize = 11, Foreground = Ui.B(Ui.Dim), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        private readonly Border _rttySeg = new() { Height = 7, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, IsVisible = false };
         private readonly Border _bandBar = new() { Height = 7, CornerRadius = new CornerRadius(4), Background = Ui.B(Color.Parse("#1B2029")) };
         private readonly Border _bandPos = new() { Width = 2, Height = 13, Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left };
         private readonly TextBlock _lic = new() { FontSize = 11, FontWeight = FontWeight.Bold, Padding = new Thickness(7, 2) };
@@ -190,11 +192,13 @@ namespace Rtty.App
             ToolTip.SetTip(bandBtn, "Band wählen (RTTY-Frequenzen nach IARU Region 1)");
             var barGrid = new Grid { Height = 13 };
             barGrid.Children.Add(new Border { Child = _bandBar, VerticalAlignment = VerticalAlignment.Center });
+            barGrid.Children.Add(_rttySeg);   // RTTY-Bereich des Bandes (IARU Region 1) als farbiger Abschnitt
             barGrid.Children.Add(_bandPos);
             _licBox.Child = _lic;
             var licRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _licBox, _licW } };
-            var bandStack = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,*,Auto") };
-            Add(bandStack, bandBtn, 0); Add(bandStack, barGrid, 2); Add(bandStack, licRow, 4);
+            var bandStack = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,*,Auto") };
+            Add(bandStack, bandBtn, 0); Add(bandStack, barGrid, 2); Add(bandStack, _rttyZone, 3); Add(bandStack, licRow, 5);
+            ToolTip.SetTip(_rttyZone, "RTTY-Bereich nach IARU-Region-1-Bandplan, geprüft wird das Mark-Signal (Anzeige − Mark-Ton in DATA-LSB). Contests nutzen oft mehr Platz.");
             Add(g, Ui.Card(bandStack, new Thickness(14, 10)), 0, 2);
 
             // MODE BAUD SHIFT / S/N AFC LINK
@@ -498,6 +502,7 @@ namespace Rtty.App
             _markRf.Text = hz > 0 ? $"Mark {(hz - (long)_s.Mark).ToString("N0", Rtty.Lang.De)} Hz" : "";
             var band = BandPlan.Find(hz);
             _band.Text = band?.Name ?? "—";
+            UpdateRttyZone(band, hz);
             if (band != null && _bandBar.Bounds.Width > 0)
                 _bandPos.Margin = new Thickness(BandPlan.Position(band, hz) * _bandBar.Bounds.Width, 0, 0, 0);
             var lc = License.Check(_s.LicenseClass, hz);
@@ -531,6 +536,28 @@ namespace Rtty.App
             if (r.PowerW > 0 && !_power.IsPointerOver && !_powerByUser) _power.Value = Math.Min(r.PowerW, _power.Maximum);
             _powerByUser = false;
             foreach (var c in new Control[] { _bFilter, _bNb, _bDnr, _bNotch, _bAtt, _bAmp, _power, _bTune }) c.IsEnabled = r is not AudioOnlyRig;
+        }
+
+        /// <summary>Bandplan: liegt das Mark-Signal im RTTY-Bereich? Text unter dem Balken, Abschnitt im Balken.</summary>
+        private void UpdateRttyZone(Band? band, long dialHz)
+        {
+            long markRf = dialHz - (long)_s.Mark;   // DATA-LSB: Mark liegt um den Mark-Ton unter der Anzeige
+            var r = band != null ? BandPlan.RttyRange(band) : null;
+            if (band == null || dialHz <= 0) { _rttyZone.Text = dialHz > 0 ? "Außerhalb der Amateurfunkbänder" : ""; _rttyZone.Foreground = Ui.B(Ui.Dim); _rttySeg.IsVisible = false; return; }
+            if (r is not { } seg) { _rttyZone.Text = $"Kein RTTY-Bereich auf {band.Name}"; _rttyZone.Foreground = Ui.B(Ui.Dim); _rttySeg.IsVisible = false; return; }
+            string range = $"{BandPlan.Mhz(seg.Low)}–{BandPlan.Mhz(seg.High)}";
+            bool inside = markRf >= seg.Low && markRf <= seg.High;
+            _rttyZone.Text = inside ? $"Im RTTY-Bereich ({range})" : $"Außerhalb RTTY-Bereich ({range})";
+            _rttyZone.Foreground = Ui.B(inside ? Ui.Ok : Ui.AmberText);
+            double w = _bandBar.Bounds.Width;
+            if (w > 0)
+            {
+                double a = BandPlan.Position(band, seg.Low) * w, b = BandPlan.Position(band, seg.High) * w;
+                _rttySeg.Margin = new Thickness(a, 0, 0, 0);
+                _rttySeg.Width = Math.Max(3, b - a);
+                _rttySeg.Background = Ui.B(inside ? Ui.Ok : Ui.Amber);
+                _rttySeg.IsVisible = true;
+            }
         }
 
         private void UpdateMeters()
