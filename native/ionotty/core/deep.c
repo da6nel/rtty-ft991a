@@ -1,4 +1,6 @@
-/* deep.c — see deep.h. GPL-3.0-or-later. */
+/* deep.c — see deep.h. GPL-3.0-or-later.
+ * Original: IonoTTY by OK2ZAW. Geändert von DA6NEL (2026) für die
+ * RTTY · FT-991A Edition: deep_merge_ts (Zeitstempel je Zeichen). */
 #include "deep.h"
 
 #include <math.h>

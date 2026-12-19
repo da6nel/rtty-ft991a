@@ -1,3 +1,5 @@
+/* Geändert von DA6NEL (2026) für die RTTY · FT-991A Edition: deep_merge_ts
+ * (Zeitstempel je Zeichen für die Abstimmung). Original: IonoTTY, OK2ZAW. */
 /* deep.h — decoder C (0.6.0): e04's DeepRTTY network as IonoSpotter
  * runs it (third_party/drtty), on IonoTTY's audio. The tuned pair is
  * moved to the model's 800 Hz at 3200 S/s; windows of 12 s every hop

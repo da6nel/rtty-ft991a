@@ -85,7 +85,7 @@ namespace Rtty.App
         public MainWindow(AppSettings s)
         {
             _s = s;
-            Title = "RTTY · FT-991A Edition · DA6NEL – Testversion " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
+            Title = "RTTY · FT-991A Edition · DA6NEL – Version " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
             Width = 1400; Height = 880; MinWidth = 1100; MinHeight = 720;
             Background = Ui.B(Ui.Bg);
             FontFamily = Ui.Sans;
@@ -122,7 +122,7 @@ namespace Rtty.App
                 string ver;
                 try { ver = Native.RttyEngine.Version; }
                 catch (Exception ex) { ver = "FEHLT – rttyeng.dll nicht gefunden oder nicht ladbar (" + ex.GetType().Name + ")"; Program.LogToFile("Decoder: " + ex); }
-                _text.AddInfo($"RTTY · FT-991A Edition · DA6NEL – Testversion. Decoder: {ver}");
+                _text.AddInfo($"RTTY · FT-991A Edition · DA6NEL – Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)} · auf Basis von IonoTTY (OK2ZAW), bearbeitet von DA6NEL. Decoder: {ver}");
                 UpdateRig();
                 _input.Focus();
             };
@@ -252,7 +252,10 @@ namespace Rtty.App
                 BorderBrush = Ui.B(Ui.AccentBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(11, 5),
                 Child = new TextBlock { Text = "RTTY · FT-991A Edition · DA6NEL", FontSize = 12, Foreground = Ui.B(Ui.Accent) },
                 HorizontalAlignment = HorizontalAlignment.Right,
+                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             };
+            ToolTip.SetTip(brand, "Info: Version, Original (IonoTTY) und Lizenz");
+            brand.PointerPressed += async (_, e) => { e.Handled = true; await new InfoWindow().ShowDialog(this); };
             _connect.Click += (_, _) => ToggleConnect();
             // Symboltasten mit LED wie oben rechts in CWKey 0.9.9: Logbuch (roter Punkt = Upload fehlgeschlagen) und Zahnrad
             _logDot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = Ui.B(Ui.Bad), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -5, 0), IsHitTestVisible = false, IsVisible = false };
