@@ -31,10 +31,11 @@ namespace Rtty.App
         private readonly TextBox _cId, _cTitle, _cNr, _cZone, _cText;
         private readonly CheckBox _cExNr, _cExZone, _cExTime;
         private readonly TextBox _logFile, _exportDir, _qrzKey, _hrdCall, _hrdCode;
-        private readonly CheckBox _qrzOn, _hrdOn;
+        private readonly CheckBox _qrzOn, _hrdOn, _cqAnswer, _cqBanks;
+        private readonly NumericUpDown _cqPause, _cqMax, _cqMin;
         private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
-        public SettingsWindow(AppSettings s)
+        public SettingsWindow(AppSettings s, string? tab = null)
         {
             _s = s;
             Title = "Einstellungen · RTTY FT-991A";
@@ -95,7 +96,18 @@ namespace Rtty.App
 
             // ---- Makros (drei Ebenen)
             var mac = new StackPanel { Spacing = 6 };
-            mac.Children.Add(Hint("Platzhalter: {MYCALL} {CALL} {NAME} {MYNAME} {LOC} {RST} {EXCH} {NR}. Zeilenumbruch mit \\n. Schneller: Rechtsklick auf eine Makrotaste."));
+            mac.Children.Add(Hint("Platzhalter: {MYCALL} {CALL} {NAME} {MYNAME} {LOC} {RST} {EXCH} {NR}. Zeilenumbruch mit \\n. Schneller: Stift in der Makrotaste oder Rechtsklick."));
+            // CQ-Automatik (F1 wiederholen), wie CWKey 0.9.9
+            NumericUpDown N(int v, int min, int max) => new() { Value = v, Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = 120, FontFamily = Ui.Mono };
+            _cqPause = N(s.CqPauseS, 2, 60); _cqMax = N(s.CqMaxCalls, 1, 99); _cqMin = N(s.CqMaxMin, 1, 60);
+            _cqAnswer = Check("Stoppen, sobald jemand antwortet", s.CqStopOnAnswer);
+            _cqBanks = Check("Auch F1 der Ebenen 2 und 3", s.CqAllBanks);
+            mac.Children.Add(new TextBlock { Text = "CQ-Automatik (↻ in F1, Umschalt + F1)", FontWeight = FontWeight.Bold, Foreground = Ui.B(Ui.Accent), Margin = new Thickness(0, 10, 0, 2) });
+            StackPanel Row(string label, Control c) => new() { Orientation = Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = label, Width = 220, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center }, c } };
+            mac.Children.Add(Row("Pause zwischen den Rufen (s)", _cqPause));
+            mac.Children.Add(Row("Höchstens Rufe", _cqMax));
+            mac.Children.Add(Row("Höchstens Minuten", _cqMin));
+            mac.Children.Add(_cqAnswer); mac.Children.Add(_cqBanks);
             string[] banks = { "Ebene 1 · Standard", "Ebene 2 · Ragchew", "Ebene 3 · Contest" };
             for (int i = 0; i < AppSettings.MacroCount; i++)
             {
@@ -177,6 +189,10 @@ namespace Rtty.App
                 },
             };
 
+            if (tab != null)
+                foreach (var it in tabs.Items.OfType<TabItem>())
+                    if (it.Header is TextBlock h && h.Text == tab) { tabs.SelectedItem = it; break; }
+
             var ok = Ui.Btn("Speichern", primary: true);
             var cancel = Ui.Btn("Abbrechen");
             ok.Click += (_, _) => { try { Close(Collect()); } catch (Exception ex) { Title = "Fehler: " + ex.Message; } };
@@ -235,6 +251,8 @@ namespace Rtty.App
             s.ExchText = (_cText.Text ?? "").Trim().ToUpperInvariant();
             s.ExchNr = _cExNr.IsChecked == true; s.ExchZone = _cExZone.IsChecked == true; s.ExchTime = _cExTime.IsChecked == true;
             s.ContestRcvdFields = int.TryParse(_cRcvd.SelectedItem as string, out int rf) ? rf : 1;
+            s.CqPauseS = (int)(_cqPause.Value ?? 5); s.CqMaxCalls = (int)(_cqMax.Value ?? 10); s.CqMaxMin = (int)(_cqMin.Value ?? 10);
+            s.CqStopOnAnswer = _cqAnswer.IsChecked == true; s.CqAllBanks = _cqBanks.IsChecked == true;
             s.LogFile = (_logFile.Text ?? "").Trim();
             s.AdifExportFolder = (_exportDir.Text ?? "").Trim();
             s.QrzOn = _qrzOn.IsChecked == true; s.QrzApiKey = (_qrzKey.Text ?? "").Trim();

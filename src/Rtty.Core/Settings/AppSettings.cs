@@ -73,6 +73,14 @@ namespace Rtty.Settings
         [JsonIgnore] public bool ContestMode => MacroBank == 2;
         public List<Macro> Macros { get; set; } = DefaultMacros();
         /// <summary>Breite des Wasserfalls (Hz).</summary>
+        // ---- CQ-Automatik (wie CWKey 0.9.9): F1 wiederholen mit Hörpause
+        public int CqPauseS { get; set; } = 5;
+        public int CqMaxCalls { get; set; } = 10;
+        public int CqMaxMin { get; set; } = 10;
+        public bool CqStopOnAnswer { get; set; } = true;
+        /// <summary>Auch F1 der Ebenen 2 und 3 darf wiederholen (sonst nur Ebene 1).</summary>
+        public bool CqAllBanks { get; set; }
+
         public double WaterSpan { get; set; } = 1000;
 
         public static List<Macro> DefaultMacros() => new()

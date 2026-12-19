@@ -75,9 +75,8 @@ namespace Rtty.App
                     CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Classes = { "led" },
                 };
                 b.Click += (_, _) => RunMacro(idx);
-                b.ContextRequested += async (_, e) => { e.Handled = true; await EditMacro(idx); };
                 _macroButtons.Add(b);
-                keys.Children.Add(b);
+                keys.Children.Add(BuildMacroSlot(idx, b));
             }
             // F9 / F10 nur in Ebene 3 (Contest)
             Button Key(string key, string text, Color bg, Color line, Color fg, Color keyBg)
@@ -103,6 +102,7 @@ namespace Rtty.App
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
             Add(g, sel, 0, 0); Add(g, keys, 0, 1); Add(g, _contestKeys, 0, 2);
             RefreshMacros();
+            UpdateCqLook();
             return g;
         }
 
@@ -128,7 +128,7 @@ namespace Rtty.App
                 row.Children.Add(new TextBlock { Text = label.ToUpperInvariant(), FontWeight = FontWeight.Bold, LetterSpacing = 0.3, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 _macroButtons[i].Content = row;
                 _macroButtons[i].Foreground = Brushes.White;
-                ToolTip.SetTip(_macroButtons[i], $"{BankName(bank)} · F{i + 1}: " + (string.IsNullOrWhiteSpace(m.Text) ? "(leer)" : m.Text.Trim().Replace("\n", " ↵ ")) + "\nRechtsklick: bearbeiten · Strg + 1/2/3: Ebene");
+                ToolTip.SetTip(_macroButtons[i], $"{BankName(bank)} · F{i + 1}: " + (string.IsNullOrWhiteSpace(m.Text) ? "(leer)" : m.Text.Trim().Replace("\n", " ↵ ")) + "\nStift oder Rechtsklick: bearbeiten · Strg + 1/2/3: Ebene" + (i == 0 ? " · Umschalt + F1: CQ-Automatik" : ""));
             }
             for (int i = 0; i < _bankButtons.Length; i++)
             {
@@ -151,6 +151,7 @@ namespace Rtty.App
             string t = Expand(_s.Macros[k].Text);
             if (t.Trim().Length == 0) return;
             if (!TxAllowed()) return;
+            CqOtherSend(k);
             _ = _st.SendAsync(t);
         }
 
@@ -161,21 +162,11 @@ namespace Rtty.App
             _s.MacroBank = bank;
             try { _s.Save(); } catch { }
             if (_s.ContestMode) EnsureContest();
+            if (_cq.Active && !CqAllowedHere) _cq.Stop(Rtty.Tx.CqRepeat.StopReason.User);
             RefreshMacros();
+            UpdateCqLook();
             UpdateQso();
             _text.AddInfo("· " + BankName(bank));
-        }
-
-        private async System.Threading.Tasks.Task EditMacro(int i)
-        {
-            int k = _s.MacroBank * 8 + i;
-            if (k >= _s.Macros.Count) return;
-            var w = new MacroEditWindow(_s.Macros[k], $"{BankName(_s.MacroBank)} · F{i + 1}");
-            var res = await w.ShowDialog<Macro?>(this);
-            if (res == null) return;
-            _s.Macros[k] = res;
-            try { _s.Save(); } catch { }
-            RefreshMacros();
         }
 
         // ================================================================ QSO-Assistent
@@ -285,6 +276,7 @@ namespace Rtty.App
                 _logbook?.Reload();
             }
             catch (Exception ex) { _text.AddInfo("· Contest-Log: " + ex.Message); return; }
+            _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Logged);
             if (_s.ExchNr) _s.ContestNr = nr + 1;
             try { _s.Save(); } catch { }
             _logCalls.Add(call);

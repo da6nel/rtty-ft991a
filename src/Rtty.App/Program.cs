@@ -42,6 +42,7 @@ namespace Rtty.App
         {
             Styles.Add(new FluentTheme());
             Ui.AddStyles(Styles);
+            Ui.AddResources(Resources);
             RequestedThemeVariant = ThemeVariant.Dark;
         }
 

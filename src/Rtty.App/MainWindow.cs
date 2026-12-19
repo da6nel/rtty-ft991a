@@ -42,13 +42,13 @@ namespace Rtty.App
         private readonly Dictionary<string, TextBlock> _infoUnit = new();
         private readonly TextBlock _utc = new() { FontFamily = Ui.MonoLight, FontSize = 23 };
         private readonly TextBlock _local = new() { FontSize = 11, Foreground = Ui.B(Ui.Dim) };
-        private readonly Button _connect = Ui.Btn("Trennen");
+        private readonly Button _connect = Ui.Plain("Verbinden");
         private readonly TextBlock _status = new() { FontSize = 11, Foreground = Ui.B(Ui.Dim), TextTrimming = TextTrimming.CharacterEllipsis };
 
         // Geräteleiste
         private readonly Button _bAfc = Ui.Btn("AFC"), _bRev = Ui.Btn("REV"), _bUos = Ui.Btn("UOS"), _bKi = Ui.Btn("KI");
         private readonly Button _bFilter = Ui.Btn("FILTER"), _bNb = Ui.Btn("NB"), _bDnr = Ui.Btn("DNR"), _bNotch = Ui.Btn("NOTCH"),
-            _bAtt = Ui.Btn("ATT"), _bAmp = Ui.Btn("IPO"), _bTune = Ui.Btn("TUNE");
+            _bAtt = Ui.Btn("ATT"), _bAmp = Ui.Btn("IPO"), _bTune = Ui.Btn("⚡ TUNE");
         private readonly Slider _power = new() { Minimum = 5, Maximum = 100, Width = 110, Value = 50, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _powerText = Ui.MonoText("50 W", 14, true);
         private readonly TextBlock _meters = new() { FontFamily = Ui.Mono, FontSize = 12, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center };
@@ -64,7 +64,8 @@ namespace Rtty.App
         private readonly DecodeView _text = new();
         private readonly CompareView _compare = new() { Height = 72 };
         private readonly Button _bCompare = Ui.Btn("Vergleich");
-        private readonly Button _bRecord = Ui.Btn("Aufnahme");
+        private readonly Button _bRecord = Ui.Btn("● Rec");
+        private static readonly IBrush RecRed = Brushes.IndianRed;
         private readonly WrapPanel _calls = new() { Orientation = Orientation.Horizontal };
         private readonly TextBlock _qCall = Ui.MonoText("—", 29, true);
         private readonly TextBlock _qBadge = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Padding = new Thickness(10, 4) };
@@ -73,7 +74,7 @@ namespace Rtty.App
         private readonly TextBox _input = Ui.Input("", "Text zum Senden (Enter) – F1…F8 Makros, Esc Stopp");
         private readonly TextBox _call = Ui.Input("", "Rufzeichen");
         private readonly Button _logBtn = Ui.Btn("Log QSO");
-        private readonly Button _stopBtn = Ui.Btn("Stop · Esc");
+        private readonly Button _stopBtn = Ui.Btn("STOP");
         private readonly Border _onAir = new() { CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 4), IsVisible = false };
         private HashSet<string> _logCalls = new();
 
@@ -95,7 +96,7 @@ namespace Rtty.App
             _st.Log += line => Dispatcher.UIThread.Post(() => OnLog(line));
             _st.Raw += (d, list) => { if (d == DecoderId.A) _water.AddChars(list); };
             _st.Voted += v => _compare.Add(v);
-            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); };
+            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); CqHeardText(new string(sh.Select(c => c.C).ToArray())); };
             _st.Sent += t => _text.AddSent(t);
             _st.TxChanged += on => Dispatcher.UIThread.Post(() => OnTx(on));
             MainLog.Custom = s.LogFile;
@@ -140,7 +141,7 @@ namespace Rtty.App
             Add(work, qso, 0, 2);
             Grid.SetRowSpan(work, 3);
             Add(root, work, 4);
-            Add(root, BuildContestBar(), 8);
+            Add(root, new StackPanel { Children = { BuildCqBar(), BuildContestBar() } }, 8);
             Add(root, BuildMacros(), 9);
             Add(root, BuildInput(), 11);
             return root;
@@ -230,12 +231,15 @@ namespace Rtty.App
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
             _connect.Click += (_, _) => ToggleConnect();
-            _bookBtn = Ui.Btn("Logbuch");
+            // Symboltasten mit LED wie oben rechts in CWKey 0.9.9: Logbuch (roter Punkt = Upload fehlgeschlagen) und Zahnrad
+            _logDot = new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = Ui.B(Ui.Bad), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -5, 0), IsHitTestVisible = false, IsVisible = false };
+            _bookBtn = Ui.IconBtn("notebook");
+            _bookBtn.Content = new Grid { Children = { Ui.Icon("notebook", 14), _logDot } };
             _bookBtn.Click += (_, _) => OpenLogbook();
-            _logDot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.B(Ui.OnAir), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 2, 0), IsHitTestVisible = false, IsVisible = false };
-            var logBtn = new Grid { Children = { _bookBtn, _logDot } };
+            var logBtn = _bookBtn;
             UpdateLogDot();
-            var setBtn = Ui.Btn("⚙ Einstellungen");
+            var setBtn = Ui.IconBtn("settings");
+            ToolTip.SetTip(setBtn, "Einstellungen");
             setBtn.Click += async (_, _) => await OpenSettings();
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { _connect, logBtn, setBtn } };
             _onAir.Background = Ui.B(Ui.OnAir);
@@ -296,6 +300,8 @@ namespace Rtty.App
             _power.KeyUp += (_, _) => SetPowerFromSlider();
             var lp = new TextBlock { Text = "Leistung", FontSize = 12, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
             foreach (var c in new Control[] { _meters, _bFilter, _bNb, _bDnr, _bNotch, _bAtt, _bAmp, lp, _power, _powerText, _bTune }) r.Children.Add(c);
+            foreach (var b in new[] { _bFilter, _bNb, _bDnr, _bNotch, _bAtt, _bAmp, _bTune, _bAfc, _bRev, _bUos, _bKi }) b.FontSize = 13;
+            _bTune.Foreground = Ui.B(Ui.AmberText);
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             Add(g, p, 0, 0); Add(g, r, 0, 1);
             return Ui.Card(g, new Thickness(10, 0));
@@ -334,11 +340,12 @@ namespace Rtty.App
             var g = new Grid();
             var head = new DockPanel { Height = 42, Margin = new Thickness(16, 0, 8, 0) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            var clear = Ui.Btn("Leeren");
+            var clear = Ui.Btn("✕ Leeren");
             clear.Click += (_, _) => { _text.Clear(); _compare.Clear(); };
             _bCompare.Click += (_, _) => { _compare.IsVisible = !_compare.IsVisible; Ui.Toggle(_bCompare, _compare.IsVisible); };
             Ui.Toggle(_bCompare, true);
             ToolTip.SetTip(_bCompare, "Die drei Decoder einzeln; rot = von der Abstimmung überstimmt");
+            _bRecord.Foreground = RecRed;
             _bRecord.Click += (_, _) => ToggleRecord();
             ToolTip.SetTip(_bRecord, "Empfang als WAV aufnehmen (für die Testbank und das Nachtraining)");
             btns.Children.Add(_bCompare); btns.Children.Add(_bRecord); btns.Children.Add(clear);
@@ -368,7 +375,8 @@ namespace Rtty.App
         private Control BuildQso()
         {
             // QSO-Assistent (kompakt: passt über die Makro-Leiste; im Contest Austausch statt Name/QTH)
-            var qrz = Ui.Btn("QRZ.com");
+            // wie CWKey: kleiner Link-Knopf in Bernstein
+            var qrz = new Button { Content = "QRZ.com ↗", FontSize = 12, Padding = new Thickness(8, 2), MinHeight = 0, CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, BorderBrush = Ui.B(Ui.Amber), BorderThickness = new Thickness(1), Foreground = Ui.B(Ui.AmberText), VerticalAlignment = VerticalAlignment.Center };
             qrz.Click += (_, _) => { var c = _call.Text?.Trim(); if (!string.IsNullOrEmpty(c)) OpenPath("https://www.qrz.com/db/" + Uri.EscapeDataString(c)); };
             var callRow = new DockPanel();
             DockPanel.SetDock(qrz, Dock.Right);
@@ -411,9 +419,14 @@ namespace Rtty.App
             };
             _call.TextChanged += (_, _) => { UpdateQso(); RefreshMacros(); };
             _logBtn.Height = 40; _stopBtn.Height = 40;
+            // Log QSO und Stop im Frontplatten-Stil wie CWKey 0.9.9: grüne bzw. rote Schrift, getönter Rand, LED, Tastenkürzel als Schild
             Ui.Style(_logBtn, Ui.ButtonStyle.Log); Ui.Style(_stopBtn, Ui.ButtonStyle.Stop);
+            _logBtn.Content = Ui.KeyLabel("LOG QSO", "Strg L", Ui.LogText); _stopBtn.Content = Ui.KeyLabel("STOP", "Esc", Ui.StopText);
+            _logBtn.Padding = _stopBtn.Padding = new Thickness(12, 2);
+            _logBtn.VerticalAlignment = _stopBtn.VerticalAlignment = VerticalAlignment.Stretch;
             _logBtn.Click += (_, _) => LogQso();
-            _stopBtn.Click += (_, _) => _st.Abort();
+            _stopBtn.Click += (_, _) => { _cq.Stop(Rtty.Tx.CqRepeat.StopReason.User); _st.Abort(); };
+            _input.TextChanged += (_, _) => { if (!string.IsNullOrEmpty(_input.Text)) _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Typing); };
             Add(g, _input, 0, 0); Add(g, _call, 0, 2); Add(g, _logBtn, 0, 4); Add(g, _stopBtn, 0, 6);
             return g;
         }
@@ -426,6 +439,7 @@ namespace Rtty.App
         {
             _tick++;
             _st.Tick();
+            CqTick();
             var es = _st.Status;
             _water.Now = es.Time;
             _water.Mark = _s.Mark; _water.Space = _s.Space; _water.Baud = _s.Baud;
@@ -498,8 +512,17 @@ namespace Rtty.App
             Ui.Toggle(_bNb, r.NoiseBlanker); Ui.Toggle(_bDnr, r.NoiseReduction); Ui.Toggle(_bNotch, r.AutoNotch); Ui.Toggle(_bAtt, r.Attenuator);
             _bAmp.Content = r.Preamp switch { 1 => "AMP1", 2 => "AMP2", _ => "IPO" };
             Ui.Toggle(_bAmp, r.Preamp > 0);
-            _bFilter.Content = r.FilterHz > 0 ? $"FILTER {r.FilterHz}" : "FILTER";
-            Ui.Toggle(_bFilter, r.FilterHz > 0 && r.FilterHz <= 500);
+            // wie CWKey: „FILTER 500 ⌄“, Wert in Bernstein, LED immer an (Filter wirkt immer)
+            _bFilter.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 6,
+                Children =
+                {
+                    new TextBlock { Text = "FILTER", VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = r.FilterHz > 0 ? r.FilterHz.ToString(CultureInfo.InvariantCulture) : "—", Foreground = Ui.B(Ui.AmberText), VerticalAlignment = VerticalAlignment.Center },
+                },
+            };
+            Ui.Toggle(_bFilter, r.FilterHz > 0);
             Ui.Toggle(_bTune, r.Tuning);
             int max = r.MaxPowerW;
             if (!lc.Unset && lc.Allowed) max = Math.Min(max, lc.MaxW);
@@ -527,7 +550,7 @@ namespace Rtty.App
         {
             _onAir.IsVisible = on;
             _water.Transmitting = on;
-            if (!on) _meters.Text = "";
+            if (!on) { _meters.Text = ""; CqTxEnded(); }
             if (on) _text.AddSent("");
         }
 
@@ -540,7 +563,8 @@ namespace Rtty.App
 
         private void OnKey(object? sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { _st.Abort(); e.Handled = true; return; }
+            if (e.Key == Key.Escape) { _cq.Stop(Rtty.Tx.CqRepeat.StopReason.User); _st.Abort(); e.Handled = true; return; }
+            if (e.Key == Key.F1 && e.KeyModifiers.HasFlag(KeyModifiers.Shift)) { ToggleCq(); e.Handled = true; return; }
             if (e.Key >= Key.F1 && e.Key <= Key.F8) { RunMacro(e.Key - Key.F1); e.Handled = true; return; }
             if (e.Key == Key.F9 && _s.ContestMode) { ContestLogNext(); e.Handled = true; return; }
             if (e.Key == Key.F10 && _s.ContestMode) { ContestDiscard(); e.Handled = true; return; }
@@ -616,10 +640,14 @@ namespace Rtty.App
             {
                 var b = new Button
                 {
-                    Content = c, Height = 28, CornerRadius = new CornerRadius(14), Padding = new Thickness(13, 0), Margin = new Thickness(0, 0, 8, 0),
-                    FontFamily = Ui.Mono, FontSize = 13, FontWeight = FontWeight.Bold, BorderThickness = new Thickness(1),
+                    Content = c, Height = 24, MinHeight = 0, CornerRadius = new CornerRadius(12), Padding = new Thickness(11, 0), Margin = new Thickness(0, 0, 8, 0),
+                    FontFamily = Ui.Mono, FontSize = 13, BorderThickness = new Thickness(1), VerticalContentAlignment = VerticalAlignment.Center,
                 };
-                Ui.Style(b, c == (_call.Text ?? "").Trim().ToUpperInvariant() ? Ui.ButtonStyle.Primary : Ui.ButtonStyle.Normal);
+                // Rufzeichen-Schilder wie in CWKey: gewählt = Bernstein umrandet, sonst grau
+                bool sel = c == (_call.Text ?? "").Trim().ToUpperInvariant();
+                b.Background = Ui.B(sel ? Color.FromRgb(0x2A, 0x1C, 0x0C) : Ui.Btn2);
+                b.BorderBrush = Ui.B(sel ? Ui.Amber : Ui.Border2);
+                b.Foreground = Ui.B(sel ? Ui.AmberText : Ui.Text);
                 b.Click += (_, _) => SetCall(c);
                 _calls.Children.Add(b);
             }
@@ -638,6 +666,7 @@ namespace Rtty.App
             try
             {
                 MainLog.Add(q);
+                _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Logged);
                 _ = UploadQsoAsync(q);
                 _logbook?.Reload();
                 _logCalls.Add(c);
@@ -675,9 +704,9 @@ namespace Rtty.App
             ApplyToggles();
         }
 
-        private async System.Threading.Tasks.Task OpenSettings()
+        private async System.Threading.Tasks.Task OpenSettings(string? tab = null)
         {
-            var w = new SettingsWindow(_s.Clone());
+            var w = new SettingsWindow(_s.Clone(), tab);
             var res = await w.ShowDialog<AppSettings?>(this);
             if (res == null) return;
             _s = res;
