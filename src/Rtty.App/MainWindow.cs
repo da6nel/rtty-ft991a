@@ -355,6 +355,8 @@ namespace Rtty.App
             return g;
         }
 
+        private bool _cmpRoom = true;
+
         private Control BuildBottom()
         {
             var g = new Grid();
@@ -376,19 +378,22 @@ namespace Rtty.App
             _text.CallClicked += SetCall;
 
             var cmpBox = new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 6), Child = _compare };
-            _compare.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) cmpBox.IsVisible = _compare.IsVisible; };
+            _compare.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) cmpBox.IsVisible = _compare.IsVisible && _cmpRoom; };
             var chips = new DockPanel { Margin = new Thickness(14, 6) };
             var cl = new TextBlock { Text = "Rufzeichen erkannt:", FontSize = 12, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(cl, Dock.Left);
             chips.Children.Add(cl); chips.Children.Add(_calls);
             var chipBox = new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Child = chips, MinHeight = 42 };
 
-            var dec = new DockPanel();
-            DockPanel.SetDock(head, Dock.Top);
-            DockPanel.SetDock(chipBox, Dock.Bottom);
-            DockPanel.SetDock(cmpBox, Dock.Bottom);
-            dec.Children.Add(head); dec.Children.Add(chipBox); dec.Children.Add(cmpBox);
-            dec.Children.Add(new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Child = _text });
+            // Kopf, Text, Vergleich, Rufzeichen: der Text hat Vorrang. Ist die Kachel zu niedrig, tritt der Vergleich
+            // zurück (statt sich über Text und Knöpfe zu legen); er kommt wieder, sobald Platz ist.
+            var dec = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), ClipToBounds = true };
+            dec.RowDefinitions[1].MinHeight = 60;
+            Add(dec, head, 0);
+            Add(dec, new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Child = _text }, 1);
+            Add(dec, cmpBox, 2);
+            Add(dec, chipBox, 3);
+            dec.SizeChanged += (_, e) => { _cmpRoom = e.NewSize.Height >= 260; cmpBox.IsVisible = _compare.IsVisible && _cmpRoom; };
             Add(g, Ui.Card(dec, new Thickness(0)), 0, 0);
             return g;
         }
