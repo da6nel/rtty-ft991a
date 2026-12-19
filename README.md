@@ -77,7 +77,7 @@ anderer Meinung sind. Bei 50/75 Bd oder 850 Hz Shift arbeitet der KI-Decoder nic
 ## Bauen
 
 ```
-cmake -S native -B build-win -DCMAKE_TOOLCHAIN_FILE=native/mingw-w64.cmake && cmake --build build-win
+cmake -S native -B build-win -DCMAKE_TOOLCHAIN_FILE=$PWD/native/mingw-w64.cmake && cmake --build build-win
 dotnet publish src/Rtty.App -c Release -r win-x64 -p:RttyEngDir=build-win
 ```
 
