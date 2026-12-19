@@ -117,7 +117,10 @@ namespace Rtty.App
             {
                 _st.Start(_s);
                 _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig);
-                _text.AddInfo($"RTTY · FT-991A Edition · DA6NEL – Testversion. Decoder: {Native.RttyEngine.Version}");
+                string ver;
+                try { ver = Native.RttyEngine.Version; }
+                catch (Exception ex) { ver = "FEHLT – rttyeng.dll nicht gefunden oder nicht ladbar (" + ex.GetType().Name + ")"; Program.LogToFile("Decoder: " + ex); }
+                _text.AddInfo($"RTTY · FT-991A Edition · DA6NEL – Testversion. Decoder: {ver}");
                 UpdateRig();
                 _input.Focus();
             };

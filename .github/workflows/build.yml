@@ -48,6 +48,10 @@ jobs:
           dotnet publish src/Rtty.Cli -c Release -r win-x64 --self-contained -p:RttyEngDir=$PWD/windll \
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -o publish/cli
           cp publish/cli/rtty-cli.exe publish/RTTY-FT991A/
+          # die Decoder-Engine immer ausdrücklich dazulegen (ohne sie startet nichts)
+          cp windll/rttyeng.dll publish/RTTY-FT991A/
+          test -s publish/RTTY-FT991A/rttyeng.dll
+          test -s publish/RTTY-FT991A/portaudio.dll
           rm -f publish/RTTY-FT991A/*.pdb
           cp LICENSE publish/RTTY-FT991A/LICENSE.txt
           cp THIRD-PARTY-NOTICES.txt README.md publish/RTTY-FT991A/

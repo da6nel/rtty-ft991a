@@ -46,6 +46,12 @@ namespace Rtty.App
 
         public override void OnFrameworkInitializationCompleted()
         {
+            // Fehler im Oberflächen-Thread protokollieren statt das Programm zu schließen
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                Program.LogToFile("FEHLER (Oberfläche): " + e.Exception);
+                e.Handled = true;
+            };
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d)
                 d.MainWindow = new MainWindow(Settings.AppSettings.Load());
             base.OnFrameworkInitializationCompleted();
