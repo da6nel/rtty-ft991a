@@ -141,7 +141,7 @@ namespace Rtty.App
             // Der Rand zwischen Wasserfall und Text lässt sich ziehen (wie in CWKey); ohne gespeicherte Höhe passt sie
             // sich der Fensterhöhe an, damit auf 720p-Bildschirmen mehrere Textzeilen sichtbar bleiben.
             double wh = _s.WaterHeight > 0 ? _s.WaterHeight : 300;
-            var work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272"), RowDefinitions = new RowDefinitions($"{wh.ToString(CultureInfo.InvariantCulture)},8,*") };
+            var work = _work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272"), RowDefinitions = new RowDefinitions($"{wh.ToString(CultureInfo.InvariantCulture)},8,*") };
             work.RowDefinitions[0].MinHeight = 120;
             work.RowDefinitions[2].MinHeight = 110;
             Add(work, BuildMiddle(), 0);
@@ -362,6 +362,28 @@ namespace Rtty.App
         }
 
         private bool _cmpRoom = true;
+        // Platzbedarf der Decoder-Kachel: Kopf 42 + 2 Textzeilen + 3 Vergleichszeilen + Rufzeichen-Leiste
+        private const double CmpNeed = 190, ChipsNeed = 140;
+        private double _decH = 999;
+        private Grid? _work;
+        private Control? _cmpBox, _chipBox;
+        private IBrush? _cmpFg;
+
+        /// <summary>Vergleich und Rufzeichen-Leiste nach Platz ein-/ausblenden; der Knopf zeigt, wenn der Vergleich nur aus Platzmangel fehlt.</summary>
+        private void UpdateCompareLook()
+        {
+            if (_cmpBox == null) return;
+            _cmpBox.IsVisible = _compare.IsVisible && _cmpRoom;
+            if (_chipBox != null) _chipBox.IsVisible = _decH >= ChipsNeed;
+            Ui.Toggle(_bCompare, _compare.IsVisible);
+            _cmpFg ??= _bCompare.Foreground;
+            bool squeezed = _compare.IsVisible && !_cmpRoom;
+            _bCompare.Content = squeezed ? "Vergleich ⇕" : "Vergleich";
+            _bCompare.Foreground = squeezed ? Ui.B(Ui.Faint) : _cmpFg;
+            ToolTip.SetTip(_bCompare, squeezed
+                ? "Vergleich ausgeblendet: zu wenig Platz. Klick verkleinert den Wasserfall, oder die Trennlinie unter dem Wasserfall nach oben ziehen."
+                : "Die drei Decoder einzeln; rot = von der Abstimmung überstimmt");
+        }
 
         /// <summary>DX-Cluster (neu) verbinden oder trennen, wie in CWKey.</summary>
         // ✕ im Rufzeichenfeld (wie CWKey 0.9.8): leert Rufzeichen und QSO-Assistent
@@ -432,9 +454,21 @@ namespace Rtty.App
             var clear = Ui.Btn("✕ Leeren");
             clear.Click += (_, _) => { _text.Clear(); _compare.Clear(); _st.Corrector.ClearSession(); UpdateCallChips(); };
             ToolTip.SetTip(clear, "Leert den Text, den Vergleich und die erkannten Rufzeichen");
-            _bCompare.Click += (_, _) => { _compare.IsVisible = !_compare.IsVisible; Ui.Toggle(_bCompare, _compare.IsVisible); };
+            _bCompare.Click += (_, _) =>
+            {
+                // eingeschaltet, aber kein Platz: Wasserfall so weit verkleinern, dass der Vergleich passt
+                if (_compare.IsVisible && !_cmpRoom && _work != null)
+                {
+                    double need = CmpNeed - _decH + 6;
+                    double wh = Math.Max(_work.RowDefinitions[0].MinHeight, _work.RowDefinitions[0].ActualHeight - need);
+                    _work.RowDefinitions[0].Height = new GridLength(Math.Round(wh));
+                    _s.WaterHeight = Math.Round(wh); try { _s.Save(); } catch { }
+                    return;
+                }
+                _compare.IsVisible = !_compare.IsVisible;
+                UpdateCompareLook();
+            };
             Ui.Toggle(_bCompare, true);
-            ToolTip.SetTip(_bCompare, "Die drei Decoder einzeln; rot = von der Abstimmung überstimmt");
             _bRecord.Foreground = RecRed;
             _bRecord.Click += (_, _) => ToggleRecord();
             ToolTip.SetTip(_bRecord, "Empfang als WAV aufnehmen (für die Testbank und das Nachtraining)");
@@ -447,7 +481,7 @@ namespace Rtty.App
             _text.CallClicked += SetCall;
 
             var cmpBox = new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 6), Child = _compare };
-            _compare.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) cmpBox.IsVisible = _compare.IsVisible && _cmpRoom; };
+            _cmpBox = cmpBox;
             var chips = new DockPanel { Margin = new Thickness(14, 6) };
             var cl = new TextBlock { Text = "Rufzeichen erkannt:", FontSize = 12, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(cl, Dock.Left);
@@ -457,12 +491,14 @@ namespace Rtty.App
             // Kopf, Text, Vergleich, Rufzeichen: der Text hat Vorrang. Ist die Kachel zu niedrig, tritt der Vergleich
             // zurück (statt sich über Text und Knöpfe zu legen); er kommt wieder, sobald Platz ist.
             var dec = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), ClipToBounds = true };
-            dec.RowDefinitions[1].MinHeight = 60;
+            dec.RowDefinitions[1].MinHeight = 44;
             Add(dec, head, 0);
             Add(dec, new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Child = _text }, 1);
             Add(dec, cmpBox, 2);
             Add(dec, chipBox, 3);
-            dec.SizeChanged += (_, e) => { _cmpRoom = e.NewSize.Height >= 260; cmpBox.IsVisible = _compare.IsVisible && _cmpRoom; };
+            _chipBox = chipBox;
+            dec.SizeChanged += (_, e) => { _decH = e.NewSize.Height; _cmpRoom = _decH >= CmpNeed; UpdateCompareLook(); };
+            UpdateCompareLook();
             Add(g, Ui.Card(dec, new Thickness(0)), 0, 0);
             return g;
         }
