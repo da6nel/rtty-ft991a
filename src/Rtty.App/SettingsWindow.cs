@@ -203,11 +203,53 @@ namespace Rtty.App
             var cancel = Ui.Btn("Abbrechen");
             ok.Click += (_, _) => { try { Close(Collect()); } catch (Exception ex) { Title = "Fehler: " + ex.Message; } };
             cancel.Click += (_, _) => Close(null);
-            var buttons = new StackPanel
+            var exp = Ui.Btn("Sichern …");
+            var imp = Ui.Btn("Laden …");
+            ToolTip.SetTip(exp, "Alle Einstellungen (inkl. Makros, Contest, Cluster) in eine Datei sichern");
+            ToolTip.SetTip(imp, "Einstellungen aus einer Sicherungsdatei laden und sofort übernehmen");
+            var fileType = new Avalonia.Platform.Storage.FilePickerFileType("Einstellungen (JSON)") { Patterns = new[] { "*.json" } };
+            exp.Click += async (_, _) =>
             {
-                Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(16), Children = { cancel, ok },
+                try
+                {
+                    var data = Collect().ToJson();
+                    var f = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                    {
+                        Title = "Einstellungen sichern",
+                        SuggestedFileName = $"RTTY-FT991A-Einstellungen_{DateTime.Now:yyyy-MM-dd}.json",
+                        DefaultExtension = "json",
+                        FileTypeChoices = new[] { fileType },
+                    });
+                    if (f == null) return;
+                    await using var st = await f.OpenWriteAsync();
+                    if (st.CanSeek) st.SetLength(0);
+                    await st.WriteAsync(System.Text.Encoding.UTF8.GetBytes(data));
+                    Title = "Einstellungen gesichert: " + f.Name;
+                }
+                catch (Exception ex) { Title = "Fehler: " + ex.Message; }
             };
+            imp.Click += async (_, _) =>
+            {
+                try
+                {
+                    var fs = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                    {
+                        Title = "Einstellungen laden", AllowMultiple = false, FileTypeFilter = new[] { fileType },
+                    });
+                    if (fs.Count == 0) return;
+                    await using var st = await fs[0].OpenReadAsync();
+                    using var rd = new System.IO.StreamReader(st);
+                    Close(AppSettings.FromJson(await rd.ReadToEndAsync()));
+                }
+                catch (Exception ex) { Title = "Fehler beim Laden: " + ex.Message; }
+            };
+            var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { exp, imp } };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { cancel, ok } };
+            var buttons = new DockPanel { Margin = new Thickness(16) };
+            DockPanel.SetDock(left, Dock.Left);
+            right.HorizontalAlignment = HorizontalAlignment.Right;
+            buttons.Children.Add(left);
+            buttons.Children.Add(right);
             var dock = new DockPanel();
             DockPanel.SetDock(buttons, Dock.Bottom);
             dock.Children.Add(buttons);

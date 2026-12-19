@@ -201,27 +201,30 @@ namespace Rtty.Settings
         {
             try
             {
-                if (File.Exists(FilePath))
-                {
-                    var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
-                    if (s != null)
-                    {
-                        // bis 0.1.3 nur eine Ebene: die Ebenen 2 und 3 ab Werk dazu
-                        var def = DefaultMacros();
-                        while (s.Macros.Count < MacroCount) s.Macros.Add(def[s.Macros.Count]);
-                        s.MacroBank = Math.Clamp(s.MacroBank, 0, BankCount - 1);
-                        return s;
-                    }
-                }
+                if (File.Exists(FilePath)) return FromJson(File.ReadAllText(FilePath));
             }
             catch { }
             return new AppSettings();
         }
 
+        /// <summary>Liest Einstellungen aus JSON (Datei oder Sicherung). Wirft bei ungültigem Inhalt.</summary>
+        public static AppSettings FromJson(string json)
+        {
+            var s = JsonSerializer.Deserialize<AppSettings>(json, Json)
+                    ?? throw new InvalidDataException("Keine Einstellungen in der Datei.");
+            // bis 0.1.3 nur eine Ebene: die Ebenen 2 und 3 ab Werk dazu
+            var def = DefaultMacros();
+            while (s.Macros.Count < MacroCount) s.Macros.Add(def[s.Macros.Count]);
+            s.MacroBank = Math.Clamp(s.MacroBank, 0, BankCount - 1);
+            return s;
+        }
+
+        public string ToJson() => JsonSerializer.Serialize(this, Json);
+
         public void Save()
         {
             string tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+            File.WriteAllText(tmp, ToJson());
             File.Move(tmp, FilePath, true);
         }
 
