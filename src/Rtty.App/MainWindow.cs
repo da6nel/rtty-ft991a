@@ -98,7 +98,8 @@ namespace Rtty.App
             _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); };
             _st.Sent += t => _text.AddSent(t);
             _st.TxChanged += on => Dispatcher.UIThread.Post(() => OnTx(on));
-            _logCalls = LogBook.Calls();
+            MainLog.Custom = s.LogFile;
+            _logCalls = MainLog.Calls();
             foreach (var c in _logCalls) _st.Corrector.KnownCalls.Add(c);
 
             Content = Build();
@@ -130,8 +131,15 @@ namespace Rtty.App
             var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,300,8,*,8,Auto,42,8,40") };
             Add(root, BuildHeader(), 0);
             Add(root, BuildRigBar(), 2);
-            Add(root, BuildMiddle(), 4);
-            Add(root, BuildBottom(), 6);
+            // Wasserfall und Text links, QSO-Assistent rechts über die volle Höhe (die Abstimm-Kachel ist ausgeblendet)
+            var work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272"), RowDefinitions = new RowDefinitions("300,8,*") };
+            Add(work, BuildMiddle(), 0);
+            Add(work, BuildBottom(), 2);
+            var qso = BuildQso();
+            Grid.SetRowSpan(qso, 3);
+            Add(work, qso, 0, 2);
+            Grid.SetRowSpan(work, 3);
+            Add(root, work, 4);
             Add(root, BuildContestBar(), 8);
             Add(root, BuildMacros(), 9);
             Add(root, BuildInput(), 11);
@@ -222,9 +230,11 @@ namespace Rtty.App
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
             _connect.Click += (_, _) => ToggleConnect();
-            var logBtn = Ui.Btn("Logbuch");
-            logBtn.Click += (_, _) => OpenPath(LogBook.FilePath);
-            ToolTip.SetTip(logBtn, "Logbuch (ADIF-Datei) öffnen");
+            _bookBtn = Ui.Btn("Logbuch");
+            _bookBtn.Click += (_, _) => OpenLogbook();
+            _logDot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.B(Ui.OnAir), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 2, 0), IsHitTestVisible = false, IsVisible = false };
+            var logBtn = new Grid { Children = { _bookBtn, _logDot } };
+            UpdateLogDot();
             var setBtn = Ui.Btn("⚙ Einstellungen");
             setBtn.Click += async (_, _) => await OpenSettings();
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { _connect, logBtn, setBtn } };
@@ -301,7 +311,7 @@ namespace Rtty.App
 
         private Control BuildMiddle()
         {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,232") };
+            var g = new Grid();
             _water.MarkClicked += hz =>
             {
                 _st.SetMark(hz, _s);
@@ -315,21 +325,13 @@ namespace Rtty.App
             var w = _water;
             Add(g, Ui.Card(w, new Thickness(8)), 0, 0);
 
-            var tuneInfo = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            DockPanel.SetDock(_tuneHz, Dock.Right);
-            tuneInfo.Children.Add(_tuneHz);
-            tuneInfo.Children.Add(_tuneState);
-            var t = new DockPanel();
-            DockPanel.SetDock(tuneInfo, Dock.Bottom);
-            t.Children.Add(tuneInfo);
-            t.Children.Add(_tune);
-            Add(g, Ui.Card(t, new Thickness(12)), 0, 2);
+            // Abstimm-Kachel (Kreuz-Anzeige) auf Daniels Wunsch ausgeblendet; _tune wird weiter gefüttert, falls sie zurückkommt
             return g;
         }
 
         private Control BuildBottom()
         {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272") };
+            var g = new Grid();
             var head = new DockPanel { Height = 42, Margin = new Thickness(16, 0, 8, 0) };
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             var clear = Ui.Btn("Leeren");
@@ -360,7 +362,11 @@ namespace Rtty.App
             dec.Children.Add(head); dec.Children.Add(chipBox); dec.Children.Add(cmpBox);
             dec.Children.Add(new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Child = _text });
             Add(g, Ui.Card(dec, new Thickness(0)), 0, 0);
+            return g;
+        }
 
+        private Control BuildQso()
+        {
             // QSO-Assistent (kompakt: passt über die Makro-Leiste; im Contest Austausch statt Name/QTH)
             var qrz = Ui.Btn("QRZ.com");
             qrz.Click += (_, _) => { var c = _call.Text?.Trim(); if (!string.IsNullOrEmpty(c)) OpenPath("https://www.qrz.com/db/" + Uri.EscapeDataString(c)); };
@@ -379,9 +385,8 @@ namespace Rtty.App
             var qso = new StackPanel { Spacing = 7, Children = { Ui.Label("QSO-ASSISTENT"), callRow, _qBadgeBox, fields } };
             var qCard = Ui.Card(new ScrollViewer { Content = qso, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }, new Thickness(14, 10));
             ToolTip.SetTip(qCard, "Rufzeichen im Text anklicken übernimmt es. Strg + L loggt; im Contest F9 loggt, F10 verwirft.");
-            Add(g, qCard, 0, 2);
             UpdateAssistMode();
-            return g;
+            return qCard;
         }
 
         private static StackPanel Field(string label, TextBox box)
@@ -632,10 +637,12 @@ namespace Rtty.App
             };
             try
             {
-                LogBook.Add(q);
+                MainLog.Add(q);
+                _ = UploadQsoAsync(q);
+                _logbook?.Reload();
                 _logCalls.Add(c);
                 _st.Corrector.KnownCalls.Add(c);
-                _text.AddInfo($"· geloggt: {c} {q.FrequencyHz / 1000.0:0.0} kHz RST {q.RstSent}/{q.RstRcvd} → {LogBook.FilePath}");
+                _text.AddInfo($"· geloggt: {c} {q.FrequencyHz / 1000.0:0.0} kHz RST {q.RstSent}/{q.RstRcvd} → {MainLog.FilePath}");
                 _call.Text = ""; _name.Text = ""; _qth.Text = ""; _rstS.Text = "599"; _rstR.Text = "599";
             }
             catch (Exception ex) { _text.AddInfo("· Logbuch: " + ex.Message); }
@@ -674,6 +681,7 @@ namespace Rtty.App
             var res = await w.ShowDialog<AppSettings?>(this);
             if (res == null) return;
             _s = res;
+            MainLog.Custom = _s.LogFile;
             try { _s.Save(); } catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); }
             RefreshMacros();
             ApplyToggles();

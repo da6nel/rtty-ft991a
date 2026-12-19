@@ -275,11 +275,14 @@ namespace Rtty.App
             try
             {
                 _contest.Add(cq, _s.MyCall, _s.ContestId);
-                LogBook.Add(new Qso
+                var q = new Qso
                 {
                     Call = call, StartUtc = _qsoStart, EndUtc = now, FrequencyHz = hz, Mode = "RTTY", RstSent = cq.RstSent, RstRcvd = cq.RstRcvd,
                     StationCall = _s.MyCall, SerialSent = _s.ExchNr ? nr.ToString(CultureInfo.InvariantCulture) : "", Comment = $"{_s.ContestId} {sent} / {rcvd}".Trim(),
-                });
+                };
+                MainLog.Add(q);
+                _ = UploadQsoAsync(q);
+                _logbook?.Reload();
             }
             catch (Exception ex) { _text.AddInfo("· Contest-Log: " + ex.Message); return; }
             if (_s.ExchNr) _s.ContestNr = nr + 1;

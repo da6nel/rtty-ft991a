@@ -106,6 +106,17 @@ namespace Rtty.Settings
             new() { Label = "Austausch 2×", Text = " {EXCH} {EXCH} " },
         };
 
+        // ---- Logbuch
+        /// <summary>ADIF-Logbuchdatei; leer = %APPDATA%\RTTY-FT991A\rtty-log.adi.</summary>
+        public string LogFile { get; set; } = "";
+        /// <summary>Ordner für den ADIF-/CSV-Export; leer = jedes Mal frei wählen (Dokumente).</summary>
+        public string AdifExportFolder { get; set; } = "";
+        public bool QrzOn { get; set; }
+        public string QrzApiKey { get; set; } = "";
+        public bool HrdLogOn { get; set; }
+        public string HrdLogCall { get; set; } = "";
+        public string HrdLogCode { get; set; } = "";
+
         // ---- Contest (Ebene 3)
         public string ContestPreset { get; set; } = "okdx";
         public string ContestId { get; set; } = "OK-DX-RTTY";

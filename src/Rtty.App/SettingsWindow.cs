@@ -30,6 +30,8 @@ namespace Rtty.App
         private readonly ComboBox _cPreset, _cRcvd;
         private readonly TextBox _cId, _cTitle, _cNr, _cZone, _cText;
         private readonly CheckBox _cExNr, _cExZone, _cExTime;
+        private readonly TextBox _logFile, _exportDir, _qrzKey, _hrdCall, _hrdCode;
+        private readonly CheckBox _qrzOn, _hrdOn;
         private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
         public SettingsWindow(AppSettings s)
@@ -132,12 +134,46 @@ namespace Rtty.App
                 ("", _cExNr), ("", _cExZone), ("CQ-Zone", _cZone), ("", _cExTime), ("Zusätzlich senden", _cText), ("Teile erhalten", _cRcvd),
                 ("", Hint("Ein neuer Contest (neue Datei, Nummer 001) beginnt im Contest-Logbuch mit „Neuer Contest“. Contest-Betrieb: Makro-Ebene 3 (Strg + 3).")));
 
+            // ---- Logbuch
+            _logFile = Ui.Input(s.LogFile, MainLog.DefaultPath, 13); _logFile.Width = 380;
+            _exportDir = Ui.Input(s.AdifExportFolder, "leer = jedes Mal frei wählen", 13); _exportDir.Width = 380;
+            var logPick = Ui.Btn("Datei …");
+            logPick.Click += async (_, _) =>
+            {
+                var f = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                {
+                    Title = "Logbuch-Datei (ADIF)", SuggestedFileName = System.IO.Path.GetFileName(MainLog.FilePath), DefaultExtension = "adi",
+                    ShowOverwritePrompt = false,
+                    FileTypeChoices = new[] { new Avalonia.Platform.Storage.FilePickerFileType("ADIF") { Patterns = new[] { "*.adi", "*.adif" } } },
+                });
+                if (f != null) _logFile.Text = f.Path.LocalPath;
+            };
+            var dirPick = Ui.Btn("Ordner …");
+            dirPick.Click += async (_, _) =>
+            {
+                var d = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Export-Ordner", AllowMultiple = false });
+                if (d.Count > 0) _exportDir.Text = d[0].Path.LocalPath;
+            };
+            _qrzOn = Check("QSOs zu QRZ.com hochladen", s.QrzOn);
+            _qrzKey = Ui.Input(s.QrzApiKey, "API-Schlüssel des QRZ-Logbuchs", 13); _qrzKey.Width = 380; _qrzKey.PasswordChar = '•';
+            _hrdOn = Check("QSOs zu HRDLog.net hochladen", s.HrdLogOn);
+            _hrdCall = Ui.Input(s.HrdLogCall, "leer = eigenes Rufzeichen", 13); _hrdCall.Width = 380;
+            _hrdCode = Ui.Input(s.HrdLogCode, "Upload-Code von HRDLog.net", 13); _hrdCode.Width = 380; _hrdCode.PasswordChar = '•';
+            StackPanel Line(Control a, Control b) => new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { a, b } };
+            var logbook = Form(
+                ("Logbuch-Datei", Line(_logFile, logPick)),
+                ("", Hint("Leer lassen für die Standard-Datei. Eine vorhandene ADIF-Datei (z. B. aus CWKey) kann hier gewählt werden; neue QSOs werden angehängt.")),
+                ("Export-Pfad", Line(_exportDir, dirPick)),
+                ("", Hint("Mit Export-Pfad speichert „Exportieren“ im Logbuch-Fenster direkt dort (Dateiname Rufzeichen_Datum). „Speichern unter …“ wählt Ort und Name immer frei.")),
+                ("", _qrzOn), ("QRZ API-Schlüssel", _qrzKey),
+                ("", _hrdOn), ("HRDLog Rufzeichen", _hrdCall), ("HRDLog Upload-Code", _hrdCode));
+
             var tabs = new TabControl
             {
                 Items =
                 {
                     Tab("Station", station), Tab("Funkgerät", rig), Tab("Audio", audio),
-                    Tab("RTTY", rtty), Tab("Makros", mac), Tab("Contest", contest),
+                    Tab("RTTY", rtty), Tab("Makros", mac), Tab("Contest", contest), Tab("Logbuch", logbook),
                 },
             };
 
@@ -199,6 +235,10 @@ namespace Rtty.App
             s.ExchText = (_cText.Text ?? "").Trim().ToUpperInvariant();
             s.ExchNr = _cExNr.IsChecked == true; s.ExchZone = _cExZone.IsChecked == true; s.ExchTime = _cExTime.IsChecked == true;
             s.ContestRcvdFields = int.TryParse(_cRcvd.SelectedItem as string, out int rf) ? rf : 1;
+            s.LogFile = (_logFile.Text ?? "").Trim();
+            s.AdifExportFolder = (_exportDir.Text ?? "").Trim();
+            s.QrzOn = _qrzOn.IsChecked == true; s.QrzApiKey = (_qrzKey.Text ?? "").Trim();
+            s.HrdLogOn = _hrdOn.IsChecked == true; s.HrdLogCall = (_hrdCall.Text ?? "").Trim().ToUpperInvariant(); s.HrdLogCode = (_hrdCode.Text ?? "").Trim();
             return s;
         }
 
