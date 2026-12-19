@@ -79,20 +79,28 @@ namespace Rtty.App
                 keys.Children.Add(BuildMacroSlot(idx, b));
             }
             // F9 / F10 nur in Ebene 3 (Contest)
-            Button Key(string key, string text, Color bg, Color line, Color fg, Color keyBg)
+            // F9 / F10 im selben Frontplatten-Stil wie die Makrotasten; nur das F-Kürzel trägt die Funktionsfarbe
+            Button Key(string key, string text, Color accent)
             {
-                var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
-                p.Children.Add(new Border { Background = new SolidColorBrush(keyBg), CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = key, FontFamily = Ui.Mono, FontSize = 10, Foreground = new SolidColorBrush(fg) } });
-                p.Children.Add(new TextBlock { Text = text, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(fg) });
+                var k = new Border
+                {
+                    Child = new TextBlock { Text = key, FontFamily = Ui.Mono, FontSize = 11, Foreground = new SolidColorBrush(accent) },
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, accent.R, accent.G, accent.B)),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 0), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center,
+                };
+                var row = new DockPanel();
+                DockPanel.SetDock(k, Dock.Left);
+                row.Children.Add(k);
+                row.Children.Add(new TextBlock { Text = text.ToUpperInvariant(), FontWeight = FontWeight.Bold, LetterSpacing = 0.3, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 return new Button
                 {
-                    Content = p, Width = 140, Margin = new Thickness(6, 0, 0, 0), CornerRadius = new CornerRadius(6), HorizontalContentAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
-                    Background = new SolidColorBrush(bg), BorderBrush = new SolidColorBrush(line), BorderThickness = new Thickness(1),
+                    Content = row, Width = 140, Padding = new Thickness(12, 9, 12, 5), FontSize = 12, Margin = new Thickness(8, 0, 0, 0),
+                    HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
+                    CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Classes = { "led" }, Foreground = Brushes.White,
                 };
             }
-            var plus = Key("F9", "Log QSO +", Color.FromRgb(0x23, 0x86, 0x36), Color.FromRgb(0x2E, 0xA0, 0x43), Colors.White, Color.FromRgb(0x1A, 0x6A, 0x2F));
-            var del = Key("F10", "Verwerfen", Color.FromRgb(0x3D, 0x2A, 0x14), Color.FromRgb(0xD2, 0x99, 0x22), Color.FromRgb(0xF0, 0xC3, 0x5A), Color.FromRgb(0x5A, 0x3D, 0x14));
+            var plus = Key("F9", "Log QSO +", Color.FromRgb(0x3F, 0xB9, 0x50));
+            var del = Key("F10", "Verwerfen", Color.FromRgb(0xFF, 0xB0, 0x42));
             plus.Click += (_, _) => ContestLogNext();
             del.Click += (_, _) => ContestDiscard();
             ToolTip.SetTip(plus, "F9: QSO ins Contest-Logbuch, Nummer zählt weiter, Felder werden fürs nächste QSO geleert");
