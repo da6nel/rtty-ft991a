@@ -86,7 +86,7 @@ namespace Rtty.App
                 p.Children.Add(new TextBlock { Text = text, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(fg) });
                 return new Button
                 {
-                    Content = p, Width = 140, Margin = new Thickness(6, 0, 0, 0), CornerRadius = new CornerRadius(6), HorizontalContentAlignment = HorizontalAlignment.Center,
+                    Content = p, Width = 122, Margin = new Thickness(6, 0, 0, 0), CornerRadius = new CornerRadius(6), HorizontalContentAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(bg), BorderBrush = new SolidColorBrush(line), BorderThickness = new Thickness(1),
                 };
@@ -120,7 +120,7 @@ namespace Rtty.App
                 {
                     Child = new TextBlock { Text = $"F{i + 1}", FontFamily = Ui.Mono, FontSize = 11, Foreground = new SolidColorBrush(accent) },
                     BorderBrush = bank == 0 ? new SolidColorBrush(Color.FromRgb(0x6B, 0x45, 0x20)) : new SolidColorBrush(Color.FromArgb(0x90, accent.R, accent.G, accent.B)),
-                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 0), Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center,
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 0), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center,
                 };
                 var row = new DockPanel();
                 DockPanel.SetDock(key, Dock.Left);

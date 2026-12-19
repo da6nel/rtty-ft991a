@@ -82,6 +82,8 @@ namespace Rtty.Settings
         public bool CqAllBanks { get; set; }
 
         public double WaterSpan { get; set; } = 1000;
+        /// <summary>Höhe des Wasserfalls in px (Rand ziehen); 0 = passt sich der Fensterhöhe an.</summary>
+        public double WaterHeight { get; set; }
 
         public static List<Macro> DefaultMacros() => new()
         {

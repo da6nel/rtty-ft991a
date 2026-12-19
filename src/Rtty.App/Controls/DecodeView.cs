@@ -37,7 +37,34 @@ namespace Rtty.App.Controls
             Cursor = new Cursor(StandardCursorType.Ibeam);
         }
 
-        public void Clear() { _lines.Clear(); _lines.Add(new()); _scroll = 0; InvalidateVisual(); }
+        public void Clear() { _lines.Clear(); _lines.Add(new()); _scroll = 0; _rxCur = -1; InvalidateVisual(); }
+
+        // Beim Senden: der gesendete Text steht in eigenen Zeilen. Empfangstext, der wegen der Decoder-Verzögerung
+        // (KI-Decoder bis ~2 s) noch nachkommt, wird oberhalb davon an die letzte Empfangszeile angehängt,
+        // statt sich Zeichen für Zeichen mit dem Echo zu mischen („CQ OK TEST DAIZ2XCK 6NE“).
+        private int _rxCur = -1;
+        private bool _tx;
+
+        /// <summary>Senden beginnt: neue Zeile für das Echo, Empfang schreibt oberhalb weiter.</summary>
+        public void BeginTx()
+        {
+            if (_tx) return;
+            if (_lines[^1].Count > 0) NewLine();
+            if (_lines.Count < 2) _lines.Insert(0, new());
+            _rxCur = _lines.Count - 2;
+            _tx = true;
+            InvalidateVisual();
+        }
+
+        /// <summary>Senden ist zu Ende: Empfang geht unter dem Echo in einer neuen Zeile weiter.</summary>
+        public void EndTx()
+        {
+            if (!_tx) return;
+            _tx = false;
+            _rxCur = -1;
+            if (_lines[^1].Count > 0) NewLine();
+            InvalidateVisual();
+        }
 
         public void AddShown(IEnumerable<ShownChar> chars)
         {
@@ -53,9 +80,9 @@ namespace Rtty.App.Controls
                 {
                     var c = list[k];
                     var col = c.InCall ? Ui.Call : c.Uncertain ? Ui.Faint : Ui.Text;
-                    Put(new Cell(c.C, col, c.Corrected, c.Note, word, c.InCall));
+                    Put(new Cell(c.C, col, c.Corrected, c.Note, word, c.InCall), rx: true);
                 }
-                if (j < list.Count) Put(new Cell(list[j].C, Ui.Text, false, "", "", false));
+                if (j < list.Count) Put(new Cell(list[j].C, Ui.Text, false, "", "", false), rx: true);
                 i = j + 1;
             }
             InvalidateVisual();
@@ -78,35 +105,55 @@ namespace Rtty.App.Controls
 
         private bool _lastCr;
 
-        private void Put(Cell c)
+        private void Put(Cell c, bool rx = false)
         {
-            if (c.C == '\r') { NewLine(); _lastCr = true; return; }
-            if (c.C == '\n') { if (!_lastCr && _lines[^1].Count > 0) NewLine(); _lastCr = false; return; }
+            bool above = rx && _tx && _rxCur >= 0 && _rxCur < _lines.Count;
+            int t = above ? _rxCur : _lines.Count - 1;
+            if (c.C == '\r') { LineAfter(t, above); _lastCr = true; return; }
+            if (c.C == '\n') { if (!_lastCr && _lines[t].Count > 0) LineAfter(t, above); _lastCr = false; return; }
             _lastCr = false;
-            if (c.C == ' ' && _lines[^1].Count == 0) return;
+            if (c.C == ' ' && _lines[t].Count == 0) return;
             int max = Math.Max(10, (int)(Bounds.Width / _cw) - 1);
-            if (_lines[^1].Count >= max)
+            if (_lines[t].Count >= max)
             {
                 // am letzten Leerzeichen umbrechen
-                var line = _lines[^1];
+                var line = _lines[t];
                 int sp = line.FindLastIndex(x => x.C == ' ');
                 if (sp > max / 3 && c.C != ' ')
                 {
                     var rest = line.Skip(sp + 1).ToList();
                     line.RemoveRange(sp, line.Count - sp);
-                    NewLine();
-                    _lines[^1].AddRange(rest);
+                    t = LineAfter(t, above);
+                    _lines[t].AddRange(rest);
                 }
-                else NewLine();
+                else t = LineAfter(t, above);
                 if (c.C == ' ') return;
             }
-            _lines[^1].Add(c);
+            _lines[t].Add(c);
+        }
+
+        /// <summary>Neue Zeile nach Zeile <paramref name="t"/> (am Ende oder oberhalb des Sende-Echos); gibt ihren Index zurück.</summary>
+        private int LineAfter(int t, bool above)
+        {
+            if (!above) { NewLine(); return _lines.Count - 1; }
+            _lines.Insert(t + 1, new());
+            _rxCur = t + 1;
+            Trim();
+            return _rxCur;
         }
 
         private void NewLine()
         {
             _lines.Add(new());
-            if (_lines.Count > MaxLines) _lines.RemoveRange(0, _lines.Count - MaxLines);
+            Trim();
+        }
+
+        private void Trim()
+        {
+            if (_lines.Count <= MaxLines) return;
+            int n = _lines.Count - MaxLines;
+            _lines.RemoveRange(0, n);
+            if (_rxCur >= 0) _rxCur = Math.Max(0, _rxCur - n);
         }
 
         protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

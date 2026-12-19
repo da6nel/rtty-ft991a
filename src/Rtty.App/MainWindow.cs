@@ -131,21 +131,37 @@ namespace Rtty.App
 
         private Control Build()
         {
-            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,300,8,*,8,Auto,42,8,40") };
+            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,*,8,Auto,42,8,40") };
             Add(root, BuildHeader(), 0);
             Add(root, BuildRigBar(), 2);
-            // Wasserfall und Text links, QSO-Assistent rechts über die volle Höhe (die Abstimm-Kachel ist ausgeblendet)
-            var work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272"), RowDefinitions = new RowDefinitions("300,8,*") };
+            // Wasserfall und Text links, QSO-Assistent rechts über die volle Höhe (die Abstimm-Kachel ist ausgeblendet).
+            // Der Rand zwischen Wasserfall und Text lässt sich ziehen (wie in CWKey); ohne gespeicherte Höhe passt sie
+            // sich der Fensterhöhe an, damit auf 720p-Bildschirmen mehrere Textzeilen sichtbar bleiben.
+            double wh = _s.WaterHeight > 0 ? _s.WaterHeight : 300;
+            var work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272"), RowDefinitions = new RowDefinitions($"{wh.ToString(CultureInfo.InvariantCulture)},8,*") };
+            work.RowDefinitions[0].MinHeight = 120;
+            work.RowDefinitions[2].MinHeight = 110;
             Add(work, BuildMiddle(), 0);
             Add(work, BuildBottom(), 2);
+            var split = new GridSplitter { ResizeDirection = GridResizeDirection.Rows, Background = Brushes.Transparent, MinHeight = 8, Cursor = new Cursor(StandardCursorType.SizeNorthSouth) };
+            ToolTip.SetTip(split, "Ziehen: Wasserfall größer oder kleiner");
+            split.DragCompleted += (_, _) => { _s.WaterHeight = Math.Round(work.RowDefinitions[0].ActualHeight); try { _s.Save(); } catch { } };
+            Add(work, split, 1);
             var qso = BuildQso();
             Grid.SetRowSpan(qso, 3);
             Add(work, qso, 0, 2);
-            Grid.SetRowSpan(work, 3);
+            if (_s.WaterHeight <= 0)
+                work.SizeChanged += (_, e) =>
+                {
+                    if (_s.WaterHeight > 0) return;
+                    // Text bekommt mindestens gut die Hälfte: auf 720p etwa 190 px Wasserfall
+                    double h = Math.Clamp(e.NewSize.Height * 0.48, 140, 300);
+                    work.RowDefinitions[0].Height = new GridLength(Math.Round(h));
+                };
             Add(root, work, 4);
-            Add(root, new StackPanel { Children = { BuildCqBar(), BuildContestBar() } }, 8);
-            Add(root, BuildMacros(), 9);
-            Add(root, BuildInput(), 11);
+            Add(root, new StackPanel { Children = { BuildCqBar(), BuildContestBar() } }, 6);
+            Add(root, BuildMacros(), 7);
+            Add(root, BuildInput(), 9);
             return root;
         }
 
@@ -579,7 +595,7 @@ namespace Rtty.App
             _onAir.IsVisible = on;
             _water.Transmitting = on;
             if (!on) { _meters.Text = ""; CqTxEnded(); }
-            if (on) _text.AddSent("");
+            if (on) _text.BeginTx(); else _text.EndTx();
         }
 
         private void OnLog(string line)
