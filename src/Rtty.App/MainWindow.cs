@@ -654,8 +654,8 @@ namespace Rtty.App
 
         // ---- QSO-Assistent: Felder aus dem dekodierten Text übernehmen (wie CWKey), grün umrandet
         private readonly System.Text.StringBuilder _rxRecent = new();
-        private readonly HashSet<TextBox> _autoFilled = new();
-        private bool _autoSetting;
+        // automatisch eingetragene Werte; TextChanged kommt in Avalonia 11 verzögert, daher Vergleich mit dem Wert statt Merker
+        private readonly Dictionary<TextBox, string> _autoFilled = new();
 
         private void AutoFill(string text)
         {
@@ -682,18 +682,17 @@ namespace Rtty.App
         private void Fill(TextBox box, string value)
         {
             string cur = (box.Text ?? "").Trim();
-            bool mayChange = cur.Length == 0 || _autoFilled.Contains(box) || (box == _rstR && cur == "599");
-            if (!mayChange || cur == value) return;
-            _autoSetting = true;
-            try { box.Text = value; } finally { _autoSetting = false; }
-            _autoFilled.Add(box);
+            bool mayChange = cur.Length == 0 || _autoFilled.ContainsKey(box) || (box == _rstR && cur == "599");
+            if (!mayChange || (cur == value && _autoFilled.ContainsKey(box))) return;
+            _autoFilled[box] = value;
+            box.Text = value;
             box.BorderBrush = Ui.B(Ui.Ok);
             ToolTip.SetTip(box, "Grün umrandet: aus dem dekodierten Text übernommen");
         }
 
         private void HookAutoFill(TextBox box) => box.TextChanged += (_, _) =>
         {
-            if (_autoSetting) return;
+            if (_autoFilled.TryGetValue(box, out var v) && (box.Text ?? "").Trim() == v) return;
             _autoFilled.Remove(box);
             box.BorderBrush = Ui.B(Ui.Border2);
         };
@@ -701,7 +700,7 @@ namespace Rtty.App
         private void ResetAutoFill()
         {
             _rxRecent.Clear();
-            foreach (var b in _autoFilled) b.BorderBrush = Ui.B(Ui.Border2);
+            foreach (var b in _autoFilled.Keys) b.BorderBrush = Ui.B(Ui.Border2);
             _autoFilled.Clear();
         }
 
