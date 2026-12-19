@@ -361,6 +361,33 @@ namespace Rtty.App
         private bool _cmpRoom = true;
 
         /// <summary>DX-Cluster (neu) verbinden oder trennen, wie in CWKey.</summary>
+        // ✕ im Rufzeichenfeld (wie CWKey 0.9.8): leert Rufzeichen und QSO-Assistent
+        private Border? _callClear;
+        private static readonly IBrush ClearBg = new SolidColorBrush(Color.FromRgb(0x30, 0x36, 0x3D));
+        private static readonly IBrush ClearHot = new SolidColorBrush(Color.FromRgb(0xDA, 0x36, 0x33));
+
+        private Control BuildCallClear()
+        {
+            var x = new TextBlock { Text = "✕", FontSize = 10, Foreground = Ui.B(Ui.Text), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            _callClear = new Border
+            {
+                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = ClearBg, Child = x,
+                Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Hand),
+                IsVisible = false,
+            };
+            ToolTip.SetTip(_callClear, "Rufzeichen und QSO-Assistent leeren");
+            _callClear.PointerEntered += (_, _) => { _callClear.Background = ClearHot; x.Foreground = Brushes.White; };
+            _callClear.PointerExited += (_, _) => { _callClear.Background = ClearBg; x.Foreground = Ui.B(Ui.Text); };
+            _callClear.PointerPressed += (_, e) =>
+            {
+                e.Handled = true;
+                ClearQsoFields();
+                _callClear.IsVisible = false; _callClear.Background = ClearBg; x.Foreground = Ui.B(Ui.Text);
+                _call.Focus();
+            };
+            return _callClear;
+        }
+
         private void StartCluster()
         {
             _cluster?.Dispose();
@@ -483,7 +510,8 @@ namespace Rtty.App
                     e.Handled = true;
                 }
             };
-            _call.TextChanged += (_, _) => { UpdateQso(); RefreshMacros(); };
+            _call.InnerRightContent = BuildCallClear();
+            _call.TextChanged += (_, _) => { UpdateQso(); RefreshMacros(); if (_callClear != null) _callClear.IsVisible = !string.IsNullOrWhiteSpace(_call.Text); };
             _logBtn.Height = 40; _stopBtn.Height = 40;
             // Log QSO und Stop im Frontplatten-Stil wie CWKey 0.9.9: grüne bzw. rote Schrift, getönter Rand, LED, Tastenkürzel als Schild
             Ui.Style(_logBtn, Ui.ButtonStyle.Log); Ui.Style(_stopBtn, Ui.ButtonStyle.Stop);
