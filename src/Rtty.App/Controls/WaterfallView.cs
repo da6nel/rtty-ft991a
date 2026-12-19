@@ -37,9 +37,22 @@ namespace Rtty.App.Controls
         public double Mark { get; set; } = 2125;
         public double Space { get; set; } = 2295;
         public double BinHz { get; set; } = 11025.0 / 2048;
-        /// <summary>Sichtbarer Bereich (Audio-Hz).</summary>
-        public double LoHz { get; set; } = 200;
-        public double HiHz { get; set; } = 3000;
+        /// <summary>Sichtbare Breite (Hz), Mausrad zoomt.</summary>
+        public double Span { get; set; } = 1000;
+        /// <summary>Mitte des Ausschnitts; NaN = folgt dem Signal (Mitte zwischen Mark und Space). Ziehen verschiebt, Doppelklick zentriert.</summary>
+        public double Center { get; set; } = double.NaN;
+        public const double MinHz = 100, MaxHz = 3300;
+        public double LoHz { get; private set; } = 200;
+        public double HiHz { get; private set; } = 3000;
+        public event Action<double>? SpanChanged;
+
+        private void UpdateView()
+        {
+            double span = Math.Clamp(Span, 300, MaxHz - MinHz);
+            double c = double.IsNaN(Center) ? (Mark + Space) / 2 : Center;
+            double lo = Math.Clamp(c - span / 2, MinHz, MaxHz - span);
+            if (Math.Abs(lo - LoHz) > 0.01 || Math.Abs(lo + span - HiHz) > 0.01) { LoHz = lo; HiHz = lo + span; _dirty = true; }
+        }
         /// <summary>Sekunden in der Bit-Leiste.</summary>
         public double Seconds { get; set; } = 7.0;
         public double Now { get; set; }
@@ -61,6 +74,7 @@ namespace Rtty.App.Controls
         public void AddColumns(List<(double t, float[] db)> cols)
         {
             if (cols.Count == 0) return;
+            UpdateView();
             foreach (var (_, db) in cols)
             {
                 _rows.Add(db);
@@ -90,12 +104,54 @@ namespace Rtty.App.Controls
 
         public void ClearColumns() { _chars.Clear(); InvalidateVisual(); }
 
+        private Point? _down;
+        private double _downCenter;
+        private bool _panning;
+
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
             var p = e.GetPosition(this);
             if (p.Y > WaterTop + WaterH) return;
-            MarkClicked?.Invoke(Snap(Hz(p.X)));
+            if (e.ClickCount == 2) { Center = double.NaN; _down = null; UpdateView(); InvalidateVisual(); return; }
+            _down = p; _downCenter = (LoHz + HiHz) / 2; _panning = false;
+            e.Pointer.Capture(this);
+        }
+
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+            if (_down is not { } d) return;
+            var p = e.GetPosition(this);
+            if (!_panning && Math.Abs(p.X - d.X) < 5) return;
+            _panning = true;
+            Cursor = new Cursor(StandardCursorType.SizeWestEast);
+            Center = _downCenter - (p.X - d.X) / Math.Max(1, Bounds.Width) * (HiHz - LoHz);
+            UpdateView();
+            InvalidateVisual();
+        }
+
+        protected override void OnPointerReleased(PointerReleasedEventArgs e)
+        {
+            base.OnPointerReleased(e);
+            if (_down is { } d && !_panning) MarkClicked?.Invoke(Snap(Hz(d.X)));
+            _down = null; _panning = false;
+            Cursor = Cursor.Default;
+            e.Pointer.Capture(null);
+        }
+
+        protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+        {
+            base.OnPointerWheelChanged(e);
+            var p = e.GetPosition(this);
+            double f = Hz(p.X), frac = p.X / Math.Max(1, Bounds.Width);
+            double span = Math.Clamp((HiHz - LoHz) * (e.Delta.Y > 0 ? 0.8 : 1.25), 300, MaxHz - MinHz);
+            Span = span;
+            Center = f - frac * span + span / 2;   // die Frequenz unter der Maus bleibt stehen
+            UpdateView();
+            SpanChanged?.Invoke(Span);
+            InvalidateVisual();
+            e.Handled = true;
         }
 
         /// <summary>
@@ -124,6 +180,7 @@ namespace Rtty.App.Controls
         public override void Render(DrawingContext ctx)
         {
             double w = Bounds.Width, h = WaterH;
+            UpdateView();
             ctx.FillRectangle(Ui.B(Color.Parse("#080B12")), new Rect(0, 0, w, Bounds.Height));
             if (w < 10) return;
             DrawScale(ctx, w);
@@ -143,14 +200,15 @@ namespace Rtty.App.Controls
         {
             var tick = new Pen(new SolidColorBrush(Ui.Faint, 0.6), 1);
             var grid = new Pen(new SolidColorBrush(Colors.White, 0.06), 1);
-            for (int f = (int)Math.Ceiling(LoHz / 100) * 100; f <= HiHz; f += 100)
+            int minor = HiHz - LoHz > 1600 ? 100 : 50, majorStep = HiHz - LoHz > 1600 ? 500 : 200;
+            for (int f = (int)Math.Ceiling(LoHz / minor) * minor; f <= HiHz; f += minor)
             {
                 double x = X(f);
-                bool major = f % 500 == 0;
+                bool major = f % majorStep == 0;
                 ctx.DrawLine(tick, new Point(x, ScaleH - (major ? 6 : 3)), new Point(x, ScaleH));
                 if (major) ctx.DrawLine(grid, new Point(x, ScaleH), new Point(x, WaterTop + WaterH));
                 if (!major) continue;
-                string s = DialHz > 0 ? ((DialHz + (Lsb ? -f : f)) / 1000.0).ToString("0.0", Lang.De) : f.ToString();
+                string s = DialHz > 0 ? ((DialHz + (Lsb ? -f : f)) / 1000.0).ToString("0.00", Lang.De) : f.ToString();
                 var ft = Text(s, 11, Ui.Dim, false);
                 ctx.DrawText(ft, new Point(Math.Clamp(x - ft.Width / 2, 0, w - ft.Width), 1));
             }

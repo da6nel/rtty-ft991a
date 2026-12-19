@@ -42,6 +42,15 @@ Wenn CWKey oder ein anderes Programm den COM-Port schon belegt, „Hamlib rigctl
 
 ## Bedienung
 
+* **Wasserfall:** Klick auf ein Signal rastet Mark und Space ein. Mausrad zoomt, Ziehen verschiebt, Doppelklick
+  zentriert wieder auf das Signal.
+* **Makros in drei Ebenen** wie in der CWKey FT-991A Edition 0.9.9: 1 Standard, 2 Ragchew, 3 Contest
+  (Strg + 1/2/3 oder die Ziffern links neben F1). Rechtsklick auf eine Taste bearbeitet das Makro.
+* **Contest (Ebene 3):** Contest-Leiste mit Austausch und laufender Nummer, F9 loggt und zählt weiter, F10 verwirft.
+  Doppelte Stationen (gleiches Band) werden rot gemeldet. Das Contest-Logbuch exportiert Cabrillo 3.0 (Mode RY) und
+  ADIF. Vorlagen: OK DX RTTY, CQ WW RTTY, ARRL RTTY Roundup, BARTG HF RTTY, Allgemein (RST + Nummer).
+  Die Contest-Logs liegen in `Dokumente\RTTY-FT991A\Contest`.
+
 * Im Wasserfall auf das Signal klicken: das setzt den Mark-Ton (bernstein), Space liegt 170 Hz darüber (cyan).
 * Das Abstimmkreuz rechts zeigt Mark (waagrecht) und Space (senkrecht); sauber abgestimmt ist es ein Kreuz.
 * Rufzeichen im Text anklicken übernimmt es in den QSO-Assistenten; Strg+L loggt.

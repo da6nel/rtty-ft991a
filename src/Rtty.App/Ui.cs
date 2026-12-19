@@ -8,7 +8,7 @@ using Avalonia.Media;
 
 namespace Rtty.App
 {
-    public static class Ui
+    public static partial class Ui
     {
         public static readonly Color Bg = Color.Parse("#0B0D12");
         public static readonly Color Panel = Color.Parse("#0F131A");

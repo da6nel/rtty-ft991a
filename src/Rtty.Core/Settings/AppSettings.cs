@@ -65,10 +65,19 @@ namespace Rtty.Settings
         /// <summary>Sicherheitsabschaltung: längste Sendung in Sekunden.</summary>
         public int TxTimeoutS { get; set; } = 180;
 
+        // ---- Makros: drei Ebenen zu je F1–F8 (wie CWKey FT-991A Edition 0.9.9)
+        public const int BankCount = 3;
+        public const int MacroCount = 24;
+        /// <summary>Gewählte Makro-Ebene: 0 Standard, 1 Ragchew, 2 Contest.</summary>
+        public int MacroBank { get; set; }
+        [JsonIgnore] public bool ContestMode => MacroBank == 2;
         public List<Macro> Macros { get; set; } = DefaultMacros();
+        /// <summary>Breite des Wasserfalls (Hz).</summary>
+        public double WaterSpan { get; set; } = 1000;
 
         public static List<Macro> DefaultMacros() => new()
         {
+            // Ebene 1 · Standard
             new() { Label = "CQ", Text = "\nCQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} PSE K\n" },
             new() { Label = "{MYCALL}", Text = "{MYCALL} {MYCALL} " },
             new() { Label = "599", Text = "\n{CALL} DE {MYCALL} UR 599 599 {NAME} {NAME} BK\n" },
@@ -77,7 +86,66 @@ namespace Rtty.Settings
             new() { Label = "Rapport", Text = "\n{CALL} DE {MYCALL} TNX FER CALL UR RST 599 599 NAME {MYNAME} {MYNAME} QTH {LOC} {LOC} HW? {CALL} DE {MYCALL} K\n" },
             new() { Label = "AGN?", Text = " AGN? AGN? " },
             new() { Label = "QRZ?", Text = "\nQRZ? DE {MYCALL} K\n" },
+            // Ebene 2 · Ragchew
+            new() { Label = "Begrüßung", Text = "\n{CALL} DE {MYCALL} GOOD DAY DR {NAME} TNX FER CALL UR RST 599 599\n" },
+            new() { Label = "Name/QTH", Text = "MY NAME {MYNAME} {MYNAME} QTH {LOC} {LOC}\n" },
+            new() { Label = "Station", Text = "RIG FT-991A PWR 100W ANT DIPOLE SOFT RTTY FT-991A EDITION\n" },
+            new() { Label = "Wetter", Text = "WX HR CLOUDY TEMP 5C\n" },
+            new() { Label = "Übergabe", Text = "\nBTU {CALL} DE {MYCALL} KN\n" },
+            new() { Label = "Danke", Text = "\nTNX FER NICE QSO DR {NAME} HPE CUAGN\n" },
+            new() { Label = "QSL", Text = "QSL OK VIA BURO LOTW EQSL\n" },
+            new() { Label = "Ende", Text = "\n73 ES GL {CALL} DE {MYCALL} SK\n" },
+            // Ebene 3 · Contest ({EXCH} = Austausch aus ⚙ › Contest)
+            new() { Label = "CQ TEST", Text = "\nCQ TEST {MYCALL} {MYCALL} TEST\n" },
+            new() { Label = "{MYCALL}", Text = "{MYCALL} {MYCALL} " },
+            new() { Label = "Austausch", Text = "\n{CALL} 599 {EXCH} {EXCH} {CALL}\n" },
+            new() { Label = "TU", Text = "\nTU {MYCALL} TEST\n" },
+            new() { Label = "{CALL}", Text = "{CALL} " },
+            new() { Label = "NR?", Text = " NR? NR? " },
+            new() { Label = "AGN?", Text = " AGN? AGN? " },
+            new() { Label = "Austausch 2×", Text = " {EXCH} {EXCH} " },
         };
+
+        // ---- Contest (Ebene 3)
+        public string ContestPreset { get; set; } = "okdx";
+        public string ContestId { get; set; } = "OK-DX-RTTY";
+        public string ContestTitle { get; set; } = "OK DX RTTY Contest";
+        public int ContestNr { get; set; } = 1;
+        public bool ExchNr { get; set; } = true;
+        public bool ExchZone { get; set; }
+        public bool ExchTime { get; set; }
+        /// <summary>CQ-Zone (DL: 14).</summary>
+        public string CqZone { get; set; } = "14";
+        public string ExchText { get; set; } = "";
+        public int ContestRcvdFields { get; set; } = 1;
+        public string ContestPower { get; set; } = "LOW";
+        public string ContestFullName { get; set; } = "";
+        public string ContestEmail { get; set; } = "";
+        /// <summary>ADIF-Datei des laufenden Contests (leer = neue Datei beim ersten QSO).</summary>
+        public string ContestFile { get; set; } = "";
+
+        /// <summary>Was wir senden, ohne RST: Nummer (3-stellig), CQ-Zone, Uhrzeit (BARTG), eigener Text.</summary>
+        public List<string> ExchangeParts(DateTime? utc = null)
+        {
+            var p = new List<string>();
+            if (ExchNr) p.Add(ContestNr.ToString("D3", System.Globalization.CultureInfo.InvariantCulture));
+            if (ExchZone) p.Add(string.IsNullOrWhiteSpace(CqZone) ? "14" : CqZone.Trim());
+            if (ExchTime) p.Add((utc ?? DateTime.UtcNow).ToString("HHmm", System.Globalization.CultureInfo.InvariantCulture));
+            if (ExchText.Trim().Length > 0) p.Add(ExchText.Trim().ToUpperInvariant());
+            return p;
+        }
+
+        /// <summary>Vorgabe eines Contests übernehmen (Austausch, Kennung); Nummer und Datei beginnen neu.</summary>
+        public void ApplyPreset(Logging.ContestPreset c)
+        {
+            ContestPreset = c.Key;
+            if (c.CabrilloId.Length > 0) ContestId = c.CabrilloId;
+            ContestTitle = c.Title;
+            ExchNr = c.Nr; ExchZone = c.Zone; ExchTime = c.Time;
+            ContestRcvdFields = c.RcvdFields;
+            ContestNr = 1;
+            ContestFile = "";
+        }
 
         [JsonIgnore]
         public double Space => Mark + Shift;
@@ -112,7 +180,10 @@ namespace Rtty.Settings
                     var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
                     if (s != null)
                     {
-                        while (s.Macros.Count < 8) s.Macros.Add(new Macro());
+                        // bis 0.1.3 nur eine Ebene: die Ebenen 2 und 3 ab Werk dazu
+                        var def = DefaultMacros();
+                        while (s.Macros.Count < MacroCount) s.Macros.Add(def[s.Macros.Count]);
+                        s.MacroBank = Math.Clamp(s.MacroBank, 0, BankCount - 1);
                         return s;
                     }
                 }

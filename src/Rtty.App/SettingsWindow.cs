@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Rtty.Audio;
+using Rtty.Logging;
 using Rtty.Settings;
 
 namespace Rtty.App
@@ -26,6 +27,10 @@ namespace Rtty.App
         private readonly CheckBox _autoData, _afc, _rev, _uos, _deep, _deepLow, _ctx;
         private readonly Slider _txLevel;
         private readonly List<(TextBox label, TextBox text)> _macros = new();
+        private readonly ComboBox _cPreset, _cRcvd;
+        private readonly TextBox _cId, _cTitle, _cNr, _cZone, _cText;
+        private readonly CheckBox _cExNr, _cExZone, _cExTime;
+        private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
         public SettingsWindow(AppSettings s)
         {
@@ -86,28 +91,53 @@ namespace Rtty.App
                 ("", _afc), ("", _rev), ("", _uos), ("", _deep), ("", _deepLow), ("", _ctx),
                 ("Leistung (W)", _power), ("Sende-Zeitlimit (s)", _timeout));
 
-            // ---- Makros
-            var mac = new StackPanel { Spacing = 8 };
-            mac.Children.Add(Hint("Platzhalter: {MYCALL} {CALL} {NAME} {MYNAME} {LOC}. Zeilenumbruch mit \\n oder Enter."));
-            for (int i = 0; i < 8; i++)
+            // ---- Makros (drei Ebenen)
+            var mac = new StackPanel { Spacing = 6 };
+            mac.Children.Add(Hint("Platzhalter: {MYCALL} {CALL} {NAME} {MYNAME} {LOC} {RST} {EXCH} {NR}. Zeilenumbruch mit \\n. Schneller: Rechtsklick auf eine Makrotaste."));
+            string[] banks = { "Ebene 1 · Standard", "Ebene 2 · Ragchew", "Ebene 3 · Contest" };
+            for (int i = 0; i < AppSettings.MacroCount; i++)
             {
+                if (i % 8 == 0) mac.Children.Add(new TextBlock { Text = banks[i / 8], FontWeight = FontWeight.Bold, Foreground = Ui.B(Ui.Accent), Margin = new Thickness(0, 10, 0, 2) });
                 var m = i < s.Macros.Count ? s.Macros[i] : new Macro();
-                var l = Ui.Input(m.Label, $"F{i + 1}", 14); l.Width = 120;
-                var t = Ui.Input(m.Text.Replace("\n", "\\n"), "Text", 14); t.MinWidth = 480;
+                var l = Ui.Input(m.Label, $"F{i % 8 + 1}", 14); l.Width = 130;
+                var t = Ui.Input(m.Text.Replace("\n", "\\n"), "Text", 14); t.MinWidth = 470;
                 _macros.Add((l, t));
                 mac.Children.Add(new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 8,
-                    Children = { Ui.MonoText($"F{i + 1}", 14, true, Ui.Dim), l, t },
+                    Children = { Ui.MonoText($"F{i % 8 + 1}", 14, true, Ui.Dim), l, t },
                 });
             }
+
+            // ---- Contest
+            _cPreset = Combo(ContestPreset.All.Select(p => p.Title).ToArray(), ContestPreset.Find(s.ContestPreset).Title);
+            _cId = Theme_Input(s.ContestId); _cTitle = Theme_Input(s.ContestTitle);
+            _cNr = Theme_Input(s.ContestNr.ToString()); _cZone = Theme_Input(s.CqZone); _cText = Theme_Input(s.ExchText);
+            _cExNr = Check("Laufende Nummer senden", s.ExchNr);
+            _cExZone = Check("CQ-Zone senden", s.ExchZone);
+            _cExTime = Check("Uhrzeit (UTC) senden – BARTG", s.ExchTime);
+            _cRcvd = Combo(new[] { "1", "2", "3" }, Math.Clamp(s.ContestRcvdFields, 1, 3).ToString());
+            var presetHint = Hint(ContestPreset.Find(s.ContestPreset).Hint);
+            _cPreset.SelectionChanged += (_, _) =>
+            {
+                var p = ContestPreset.All[Math.Max(0, _cPreset.SelectedIndex)];
+                if (p.CabrilloId.Length > 0) _cId.Text = p.CabrilloId;
+                _cTitle.Text = p.Title;
+                _cExNr.IsChecked = p.Nr; _cExZone.IsChecked = p.Zone; _cExTime.IsChecked = p.Time;
+                _cRcvd.SelectedItem = p.RcvdFields.ToString();
+                presetHint.Text = p.Hint;
+            };
+            var contest = Form(
+                ("Contest", _cPreset), ("", presetHint), ("Cabrillo-Kennung", _cId), ("Titel", _cTitle), ("Nächste Nummer", _cNr),
+                ("", _cExNr), ("", _cExZone), ("CQ-Zone", _cZone), ("", _cExTime), ("Zusätzlich senden", _cText), ("Teile erhalten", _cRcvd),
+                ("", Hint("Ein neuer Contest (neue Datei, Nummer 001) beginnt im Contest-Logbuch mit „Neuer Contest“. Contest-Betrieb: Makro-Ebene 3 (Strg + 3).")));
 
             var tabs = new TabControl
             {
                 Items =
                 {
                     Tab("Station", station), Tab("Funkgerät", rig), Tab("Audio", audio),
-                    Tab("RTTY", rtty), Tab("Makros", mac),
+                    Tab("RTTY", rtty), Tab("Makros", mac), Tab("Contest", contest),
                 },
             };
 
@@ -159,6 +189,16 @@ namespace Rtty.App
                 Label = (m.label.Text ?? "").Trim(),
                 Text = (m.text.Text ?? "").Replace("\\n", "\n"),
             }).ToList();
+            var cp = ContestPreset.All[Math.Max(0, _cPreset.SelectedIndex)];
+            if (cp.Key != s.ContestPreset) { s.ContestPreset = cp.Key; }
+            string newId = (_cId.Text ?? "").Trim().ToUpperInvariant();
+            if (newId != s.ContestId) { s.ContestId = newId; s.ContestFile = ""; }
+            s.ContestTitle = (_cTitle.Text ?? "").Trim();
+            if (int.TryParse(_cNr.Text, out int nr) && nr >= 1) s.ContestNr = nr;
+            s.CqZone = (_cZone.Text ?? "14").Trim();
+            s.ExchText = (_cText.Text ?? "").Trim().ToUpperInvariant();
+            s.ExchNr = _cExNr.IsChecked == true; s.ExchZone = _cExZone.IsChecked == true; s.ExchTime = _cExTime.IsChecked == true;
+            s.ContestRcvdFields = int.TryParse(_cRcvd.SelectedItem as string, out int rf) ? rf : 1;
             return s;
         }
 

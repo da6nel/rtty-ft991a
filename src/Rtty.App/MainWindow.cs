@@ -21,7 +21,7 @@ using Rtty.Settings;
 
 namespace Rtty.App
 {
-    public sealed class MainWindow : Window
+    public sealed partial class MainWindow : Window
     {
         private AppSettings _s;
         private readonly Station _st;
@@ -70,7 +70,6 @@ namespace Rtty.App
         private readonly TextBlock _qBadge = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Padding = new Thickness(10, 4) };
         private readonly Border _qBadgeBox = new() { CornerRadius = new CornerRadius(11) };
         private readonly TextBox _rstS = Ui.Input("599"), _rstR = Ui.Input("599"), _name = Ui.Input(), _qth = Ui.Input();
-        private readonly List<Button> _macroButtons = new();
         private readonly TextBox _input = Ui.Input("", "Text zum Senden (Enter) – F1…F8 Makros, Esc Stopp");
         private readonly TextBox _call = Ui.Input("", "Rufzeichen");
         private readonly Button _logBtn = Ui.Btn("Log QSO");
@@ -104,7 +103,7 @@ namespace Rtty.App
 
             Content = Build();
             ApplyToggles();
-            UpdateMacroLabels();
+            RefreshMacros();
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _timer.Tick += (_, _) => Tick();
@@ -120,7 +119,7 @@ namespace Rtty.App
                 UpdateRig();
                 _input.Focus();
             };
-            Closing += (_, _) => { _timer.Stop(); _st.Dispose(); };
+            Closing += (_, _) => { _timer.Stop(); try { _s.Save(); } catch { } _st.Dispose(); };
             KeyDown += OnKey;
         }
 
@@ -128,13 +127,14 @@ namespace Rtty.App
 
         private Control Build()
         {
-            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,300,8,*,8,36,8,40") };
+            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,300,8,*,8,Auto,42,8,40") };
             Add(root, BuildHeader(), 0);
             Add(root, BuildRigBar(), 2);
             Add(root, BuildMiddle(), 4);
             Add(root, BuildBottom(), 6);
-            Add(root, BuildMacros(), 8);
-            Add(root, BuildInput(), 10);
+            Add(root, BuildContestBar(), 8);
+            Add(root, BuildMacros(), 9);
+            Add(root, BuildInput(), 11);
             return root;
         }
 
@@ -309,7 +309,9 @@ namespace Rtty.App
                 ApplyToggles();
                 _water.ClearColumns();
             };
-            ToolTip.SetTip(_water, "Klick auf ein Signal rastet Mark (bernstein) und Space (cyan) darauf ein");
+            ToolTip.SetTip(_water, "Klick auf ein Signal rastet Mark (bernstein) und Space (cyan) ein · Mausrad zoomt · Ziehen verschiebt · Doppelklick zentriert");
+            _water.Span = _s.WaterSpan;
+            _water.SpanChanged += sp => _s.WaterSpan = Math.Round(sp);
             var w = _water;
             Add(g, Ui.Card(w, new Thickness(8)), 0, 0);
 
@@ -359,60 +361,33 @@ namespace Rtty.App
             dec.Children.Add(new Border { BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 1, 0, 0), Child = _text });
             Add(g, Ui.Card(dec, new Thickness(0)), 0, 0);
 
-            // QSO-Assistent
+            // QSO-Assistent (kompakt: passt über die Makro-Leiste; im Contest Austausch statt Name/QTH)
             var qrz = Ui.Btn("QRZ.com");
             qrz.Click += (_, _) => { var c = _call.Text?.Trim(); if (!string.IsNullOrEmpty(c)) OpenPath("https://www.qrz.com/db/" + Uri.EscapeDataString(c)); };
             var callRow = new DockPanel();
             DockPanel.SetDock(qrz, Dock.Right);
             callRow.Children.Add(qrz); callRow.Children.Add(_qCall);
+            _qCall.FontSize = 24;
             _qBadgeBox.Child = _qBadge;
             _qBadgeBox.HorizontalAlignment = HorizontalAlignment.Left;
-            var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("*,9,*"), RowDefinitions = new RowDefinitions("Auto,9,Auto") };
+            var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), RowDefinitions = new RowDefinitions("Auto,6,Auto") };
             Add(fields, Field("RST gesendet", _rstS), 0, 0); Add(fields, Field("RST erhalten", _rstR), 0, 2);
-            Add(fields, Field("Name", _name), 2, 0); Add(fields, Field("QTH", _qth), 2, 2);
-            var qso = new StackPanel
-            {
-                Spacing = 11,
-                Children =
-                {
-                    Ui.Label("QSO-ASSISTENT"), callRow, _qBadgeBox, fields,
-                    new TextBlock { Text = "Rufzeichen anklicken übernimmt es. Strg + L loggt.", FontSize = 12, Foreground = Ui.B(Ui.Dim), TextWrapping = TextWrapping.Wrap },
-                },
-            };
-            Add(g, Ui.Card(qso, new Thickness(15, 13)), 0, 2);
+            _nameField = Field("Name", _name); _qthField = Field("QTH", _qth); _exchField = Field("Austausch erhalten", _exch);
+            Add(fields, _nameField, 2, 0); Add(fields, _qthField, 2, 2);
+            Grid.SetColumnSpan(_exchField, 3); Add(fields, _exchField, 2, 0);
+            _exch.FontFamily = Ui.Mono;
+            var qso = new StackPanel { Spacing = 7, Children = { Ui.Label("QSO-ASSISTENT"), callRow, _qBadgeBox, fields } };
+            var qCard = Ui.Card(new ScrollViewer { Content = qso, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }, new Thickness(14, 10));
+            ToolTip.SetTip(qCard, "Rufzeichen im Text anklicken übernimmt es. Strg + L loggt; im Contest F9 loggt, F10 verwirft.");
+            Add(g, qCard, 0, 2);
+            UpdateAssistMode();
             return g;
         }
 
-        private static Control Field(string label, TextBox box)
+        private static StackPanel Field(string label, TextBox box)
         {
-            box.Height = 32; box.FontSize = 15;
-            return new StackPanel { Spacing = 4, Children = { Ui.Label(label), box } };
-        }
-
-        private Control BuildMacros()
-        {
-            var g = new UniformGrid { Columns = 8, Rows = 1 };
-            for (int i = 0; i < 8; i++)
-            {
-                int k = i;
-                var key = new Border
-                {
-                    BorderBrush = Ui.B(Ui.AccentBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 2),
-                    Child = new TextBlock { Text = $"F{i + 1}", FontFamily = Ui.Mono, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Ui.B(Ui.Accent) },
-                };
-                var lbl = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-                var b = new Button
-                {
-                    Height = 36, Margin = new Thickness(i == 0 ? 0 : 4, 0, i == 7 ? 0 : 4, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Background = Ui.B(Color.Parse("#141922")), BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-                    Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { key, lbl } },
-                    Tag = lbl,
-                };
-                b.Click += (_, _) => RunMacro(k);
-                _macroButtons.Add(b);
-                g.Children.Add(b);
-            }
-            return g;
+            box.Height = 30; box.MinHeight = 30; box.FontSize = 15; box.Padding = new Thickness(8, 3);
+            return new StackPanel { Spacing = 3, Children = { Ui.Label(label), box } };
         }
 
         private Control BuildInput()
@@ -429,7 +404,7 @@ namespace Rtty.App
                     e.Handled = true;
                 }
             };
-            _call.TextChanged += (_, _) => UpdateQso();
+            _call.TextChanged += (_, _) => { UpdateQso(); RefreshMacros(); };
             _logBtn.Height = 40; _stopBtn.Height = 40;
             Ui.Style(_logBtn, Ui.ButtonStyle.Log); Ui.Style(_stopBtn, Ui.ButtonStyle.Stop);
             _logBtn.Click += (_, _) => LogQso();
@@ -562,16 +537,14 @@ namespace Rtty.App
         {
             if (e.Key == Key.Escape) { _st.Abort(); e.Handled = true; return; }
             if (e.Key >= Key.F1 && e.Key <= Key.F8) { RunMacro(e.Key - Key.F1); e.Handled = true; return; }
+            if (e.Key == Key.F9 && _s.ContestMode) { ContestLogNext(); e.Handled = true; return; }
+            if (e.Key == Key.F10 && _s.ContestMode) { ContestDiscard(); e.Handled = true; return; }
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.NumPad1 or Key.NumPad2 or Key.NumPad3)
+            {
+                SetBank(e.Key is Key.D1 or Key.NumPad1 ? 0 : e.Key is Key.D2 or Key.NumPad2 ? 1 : 2);
+                e.Handled = true; return;
+            }
             if (e.Key == Key.L && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { LogQso(); e.Handled = true; }
-        }
-
-        private void RunMacro(int i)
-        {
-            if (i < 0 || i >= _s.Macros.Count) return;
-            string t = Expand(_s.Macros[i].Text);
-            if (t.Trim().Length == 0) return;
-            if (!TxAllowed()) return;
-            _ = _st.SendAsync(t);
         }
 
         private bool TxAllowed()
@@ -595,17 +568,9 @@ namespace Rtty.App
                 .Replace("{CALL}", call)
                 .Replace("{NAME}", (_name.Text ?? "").ToUpperInvariant())
                 .Replace("{QTH}", (_qth.Text ?? "").ToUpperInvariant())
-                .Replace("{RST}", _rstS.Text ?? "599");
-        }
-
-        private void UpdateMacroLabels()
-        {
-            for (int i = 0; i < _macroButtons.Count; i++)
-            {
-                var m = i < _s.Macros.Count ? _s.Macros[i] : new Macro();
-                if (_macroButtons[i].Tag is TextBlock tb) tb.Text = m.Label.Replace("{MYCALL}", _s.MyCall);
-                ToolTip.SetTip(_macroButtons[i], m.Text.Trim());
-            }
+                .Replace("{RST}", _rstS.Text ?? "599")
+                .Replace("{EXCH}", string.Join(' ', _s.ExchangeParts()))
+                .Replace("{NR}", _s.ContestNr.ToString("D3", CultureInfo.InvariantCulture));
         }
 
         private void SetCall(string call)
@@ -623,6 +588,15 @@ namespace Rtty.App
             _qBadgeBox.IsVisible = true;
             bool worked = _logCalls.Contains(c);
             var ent = _st.Cty?.Lookup(c);
+            if (_s.ContestMode)
+            {
+                EnsureContest();
+                bool dupe = _contest!.IsDupe(c, _st.Rig.FreqA);
+                _qBadge.Text = (dupe ? "DOPPELT auf diesem Band" : "Neu im Contest") + (ent != null ? " · " + ent.Name : "");
+                _qBadgeBox.Background = Ui.B(dupe ? Ui.BadFill : Ui.OkFill);
+                _qBadge.Foreground = Ui.B(dupe ? Ui.Bad : Ui.Ok);
+                return;
+            }
             _qBadge.Text = (worked ? "Schon im Log" : "Neu in RTTY") + (ent != null ? " · " + ent.Name : "");
             _qBadgeBox.Background = Ui.B(worked ? Ui.ButtonBg : Color.Parse("#3A2810"));
             _qBadge.Foreground = Ui.B(worked ? Ui.Text : Ui.Call);
@@ -650,6 +624,7 @@ namespace Rtty.App
         {
             string c = (_call.Text ?? "").Trim().ToUpperInvariant();
             if (c.Length < 3) return;
+            if (_s.ContestMode) { LogContest(c); return; }
             var q = new Qso
             {
                 Call = c, StartUtc = _qsoStart, EndUtc = DateTime.UtcNow, FrequencyHz = _st.Rig.FreqA, Mode = "RTTY",
@@ -700,7 +675,7 @@ namespace Rtty.App
             if (res == null) return;
             _s = res;
             try { _s.Save(); } catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); }
-            UpdateMacroLabels();
+            RefreshMacros();
             ApplyToggles();
             _st.Start(_s);
             _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig);
