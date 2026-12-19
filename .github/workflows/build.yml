@@ -64,8 +64,8 @@ jobs:
           name: RTTY-FT991A-win-x64
           path: RTTY-FT991A-win-x64.zip
 
-  # Testversion zum Herunterladen (Vorabversion, nie „Latest“) aus dem Entwicklungszweig
-  release-test:
+  # Download: Vollversion (Commit-Nachricht mit „[release]“, wird „Latest“) oder Testversion (Vorabversion)
+  release:
     runs-on: ubuntu-latest
     needs: [build]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/'))
@@ -77,15 +77,25 @@ jobs:
         with:
           name: RTTY-FT991A-win-x64
           path: dist
-      - name: Version
+      - name: Version und Art
         id: ver
-        run: echo "v=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props | head -1)" >> "$GITHUB_OUTPUT"
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          v=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props | head -1)
+          if [[ "$MSG" == *"[release]"* ]]; then
+            echo "tag=v$v" >> "$GITHUB_OUTPUT"; echo "name=RTTY FT-991A Edition $v" >> "$GITHUB_OUTPUT"
+            echo "pre=false" >> "$GITHUB_OUTPUT"; echo "notes=packaging/RELEASE_NOTES.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$v-test" >> "$GITHUB_OUTPUT"; echo "name=RTTY FT-991A Edition $v – Testversion" >> "$GITHUB_OUTPUT"
+            echo "pre=true" >> "$GITHUB_OUTPUT"; echo "notes=packaging/RELEASE_NOTES_TEST.md" >> "$GITHUB_OUTPUT"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.v }}-test
+          tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: RTTY FT-991A Edition ${{ steps.ver.outputs.v }} – Testversion
-          prerelease: true
-          make_latest: false
-          body_path: packaging/RELEASE_NOTES_TEST.md
+          name: ${{ steps.ver.outputs.name }}
+          prerelease: ${{ steps.ver.outputs.pre }}
+          make_latest: ${{ steps.ver.outputs.pre == 'false' }}
+          body_path: ${{ steps.ver.outputs.notes }}
           files: dist/RTTY-FT991A-win-x64.zip

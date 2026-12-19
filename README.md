@@ -1,87 +1,147 @@
 # RTTY · FT-991A Edition · DA6NEL
 
-Testversion 0.1 (nur Windows) eines RTTY-Programms für den Yaesu FT-991A.
+**Version 1.0.0 · Windows 10/11 · ohne Installation**
 
-* **Empfang:** die drei Decoder von [IonoTTY](https://github.com/ok2zaw/IonoTTY) (OK2ZAW)
-  laufen gleichzeitig: **ML** (Einzelton/Max-Likelihood), **ATC** (Bayes) und **KI** (DeepRTTY, neuronales Netz).
-  Neu in dieser Edition:
-  * **Abstimmung pro Zeichen**, gewichtet nach Signalgüte. Sind sich die Decoder uneinig, wird das Zeichen
-    **gedimmt** angezeigt (unsicher). Die Vergleichszeilen darunter zeigen alle drei Decoder, rot = überstimmt.
-  * **Soft-Decisions pro Baudot-Bit**: im Wasserfall unter jedem Buchstaben Start-, 5 Daten- und Stoppbit.
-  * **Kontextkorrektur**: verlorenes LTRS/FIGS (z. B. `:1` → `CQ`, `UR TOO` → `UR 599`), unsichere Zeichen in
-    bekannten Rufzeichen, RST. Korrigierte Zeichen sind gestrichelt unterstrichen, das Original steht im Tooltip.
-* **Senden:** AFSK in **DATA-LSB** (Mark 2125 Hz, Space 2295 Hz), PTT über CAT, F1–F8-Makros, Sende-Zeitlimit.
-* **Aus der CWKey FT-991A Edition 0.9.9:** CAT direkt über COM oder Hamlib `rigctld`, Frequenz-/Bandanzeige,
-  Lizenzwächter (Klasse A/E/N), Rig-Leiste (Filter, NB, DNR, Notch, ATT, IPO, Leistung, TUNE), S-Meter,
-  ALC/SWR beim Senden, cty.dat-Prüfung der Rufzeichen, ADIF-Logbuch, Schrift DA6NEL Mono.
+RTTY-Programm für den **Yaesu FT-991A**: drei Decoder mit Abstimmung pro Zeichen, AFSK in DATA-LSB, CAT-Steuerung,
+Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload und DX-Cluster-Spots im Wasserfall.
 
-## Installation
+> **Original:** [IonoTTY](https://github.com/ok2zaw/IonoTTY) von **OK2ZAW** (GPL-3.0).
+> **Bearbeitet und erweitert von DA6NEL** (Daniel Gappel). Einzelheiten unter [Herkunft und Bearbeitung](#herkunft-und-bearbeitung).
 
-1. Die zip-Datei `RTTY-FT991A-win-x64.zip` entpacken (z. B. nach `C:\Programme\RTTY-FT991A`).
-2. `RTTY-FT991A.exe` starten. .NET muss nicht installiert sein.
-3. Den Yaesu-USB-Treiber (CP210x) wie für CWKey installiert lassen.
+![Hauptfenster](docs/bilder/hauptfenster.png)
 
-Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`.
+## Download
+
+Die aktuelle Version steht unter **[Releases](https://github.com/da6nel/rtty-ft991a/releases/latest)**:
+`RTTY-FT991A-win-x64.zip` herunterladen, entpacken (z. B. nach `C:\RTTY-FT991A`) und `RTTY-FT991A.exe` starten.
+.NET muss nicht installiert sein. Den Yaesu-USB-Treiber (CP210x) wie für CWKey installiert lassen.
+
+Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Dokumente\RTTY-FT991A\Contest`.
+
+## Funktionen
+
+**Empfang**
+* Die drei Decoder von IonoTTY laufen gleichzeitig: **ML** (Einzelton/Max-Likelihood), **ATC** (Bayes) und **KI**
+  (DeepRTTY, neuronales Netz).
+* **Abstimmung pro Zeichen** (neu, DA6NEL), gewichtet nach Signalgüte. Sind sich die Decoder uneinig, wird das Zeichen
+  gedimmt angezeigt. Der **Vergleich** darunter zeigt alle drei Decoder einzeln, rot = überstimmt.
+* **Kontextkorrektur** (neu, DA6NEL): verlorenes LTRS/FIGS (`:1` → `CQ`, `UR TOO` → `UR 599`), unsichere Zeichen in
+  bekannten Rufzeichen, Rapporte. Korrigierte Zeichen sind gestrichelt unterstrichen, das Original steht im Tooltip.
+* **Wasserfall** über die ganze Bandbreite (oben → unten), Mausrad-Zoom, ziehbar. Darunter jeder Buchstabe mit
+  seinen Baudot-Bits (Start, 5 Daten, Stopp).
+* **DX-Cluster-Spots** als hellblaue ◆-Rufzeichen über dem Signal (Telnet, z. B. Log4OM `127.0.0.1:7373`).
+  Ein Klick auf das Rufzeichen stimmt ab. Unten rechts im Wasserfall steht der Zustand der Verbindung.
+* **RTTY-Bandplan** (IARU Region 1): die Bandkachel zeigt, ob man im RTTY-Bereich ist.
+
+**Senden**
+* AFSK in **DATA-LSB** (Mark 2125 Hz, Space 2295 Hz), PTT über CAT, Sende-Zeitlimit, Lizenzwächter (Klasse A/E/N).
+* **Makros F1–F8 in drei Ebenen**: 1 Standard, 2 Ragchew, 3 Contest. Bearbeiten über den Stift in der Taste oder
+  per Rechtsklick.
+* **CQ-Automatik** auf F1 (↻ oder Umschalt + F1): Pause, höchstens Rufe/Minuten, stoppt, sobald jemand antwortet.
+
+**QSO und Log**
+* **QSO-Assistent**: Rufzeichen anklicken übernimmt es. RST, Name, QTH und Contest-Austausch werden aus dem Text
+  erkannt und automatisch eingetragen (grüner Rand). Das ✕ im Rufzeichenfeld leert Rufzeichen und Assistent.
+* **Logbuch-Fenster** mit Suche und Filter, ADIF-Export (fester Export-Pfad oder „Speichern unter …“),
+  Upload zu **QRZ.com** und **HRDLog**.
+* **Contest** (Ebene 3): Contest-Leiste mit Austausch und laufender Nummer, **F9** loggt und zählt weiter,
+  **F10** verwirft. Doppelte Stationen werden gemeldet. Export als Cabrillo 3.0 (Mode RY) und ADIF.
+  Vorlagen: OK DX RTTY, CQ WW RTTY, ARRL RTTY Roundup, BARTG HF RTTY, Allgemein.
+
+**Sonstiges**
+* CAT direkt über COM oder Hamlib `rigctld`, Rig-Leiste (Filter, NB, DNR, Notch, ATT, IPO, Leistung, TUNE).
+* **Aufnahme** (● Rec): Empfang als WAV in `%APPDATA%\RTTY-FT991A\Aufnahmen`.
+* **Einstellungen sichern/laden** als JSON-Datei (Einstellungsfenster unten links).
+* **Info-Fenster**: Klick auf das Schild „RTTY · FT-991A Edition · DA6NEL“ oben rechts.
+
+![Contest-Betrieb](docs/bilder/contest.png)
 
 ## FT-991A einstellen
 
 | Menü | Einstellung |
 |---|---|
 | 031 CAT RATE | 38400 bps |
-| 033 CAT RTS | ENABLE (das Programm setzt RTS, wie CWKey) |
+| 033 CAT RTS | ENABLE |
 | 070 DATA IN SELECT | REAR |
 | 071 DATA PTT SELECT | DAKY |
 | 072 DATA PORT SELECT | USB |
 | 073 DATA OUT LEVEL | Empfangspegel zum PC (bei Bedarf anpassen) |
 
-Im Programm unter **Einstellungen › Funkgerät** den **Enhanced COM Port** wählen (wie bei CWKey) und unter
-**Audio** Ein- und Ausgang „USB Audio CODEC“. Beim Verbinden stellt das Programm auf **DATA-LSB**.
-Den **Sendepegel** so wählen, dass die ALC kaum ausschlägt. RTTY ist Dauerstrich: Leistung lieber auf 50 W.
+Im Programm unter **⚙ › Funkgerät** den **Enhanced COM Port** wählen und unter **Audio** Ein- und Ausgang
+„USB Audio CODEC“. Beim Verbinden stellt das Programm auf **DATA-LSB**. Den Sendepegel so wählen, dass die ALC kaum
+ausschlägt. RTTY ist Dauerstrich: Leistung lieber auf 50 W.
 
-Wenn CWKey oder ein anderes Programm den COM-Port schon belegt, „Hamlib rigctld“ oder „Ohne Steuerung“ wählen.
+Belegt CWKey oder ein anderes Programm den COM-Port schon, „Hamlib rigctld“ oder „Ohne Steuerung“ wählen.
 
 ## Bedienung
 
-* **Wasserfall:** Klick auf ein Signal rastet Mark und Space ein. Mausrad zoomt, Ziehen verschiebt, Doppelklick
-  zentriert wieder auf das Signal.
-* **Makros in drei Ebenen** wie in der CWKey FT-991A Edition 0.9.9: 1 Standard, 2 Ragchew, 3 Contest
-  (Strg + 1/2/3 oder die Ziffern links neben F1). Rechtsklick auf eine Taste bearbeitet das Makro.
-* **Contest (Ebene 3):** Contest-Leiste mit Austausch und laufender Nummer, F9 loggt und zählt weiter, F10 verwirft.
-  Doppelte Stationen (gleiches Band) werden rot gemeldet. Das Contest-Logbuch exportiert Cabrillo 3.0 (Mode RY) und
-  ADIF. Vorlagen: OK DX RTTY, CQ WW RTTY, ARRL RTTY Roundup, BARTG HF RTTY, Allgemein (RST + Nummer).
-  Die Contest-Logs liegen in `Dokumente\RTTY-FT991A\Contest`.
+| Taste / Maus | Wirkung |
+|---|---|
+| Klick in den Wasserfall | Mark auf das Signal (Space 170 Hz darüber) |
+| Mausrad im Wasserfall / Ziehen | Zoom / verschieben, Doppelklick zentriert |
+| Mausrad auf der Frequenz | ±10 Hz, mit Umschalt ±100 Hz |
+| Text eingeben + Enter | senden |
+| F1–F8 | Makros der aktuellen Ebene |
+| Umschalt + F1 | CQ-Automatik an/aus |
+| Strg + 1 / 2 / 3 | Makro-Ebene wechseln |
+| F9 / F10 (Contest) | QSO loggen und weiter / verwerfen |
+| Strg + L | QSO ins Logbuch |
+| Esc | Senden und CQ-Automatik sofort stoppen |
+| Rufzeichen im Text anklicken | in den QSO-Assistenten übernehmen |
 
-* Im Wasserfall auf das Signal klicken: das setzt den Mark-Ton (bernstein), Space liegt 170 Hz darüber (cyan).
-* Das Abstimmkreuz rechts zeigt Mark (waagrecht) und Space (senkrecht); sauber abgestimmt ist es ein Kreuz.
-* Rufzeichen im Text anklicken übernimmt es in den QSO-Assistenten; Strg+L loggt.
-* Text eingeben und Enter sendet; F1–F8 sind Makros; Esc bricht das Senden sofort ab.
-* **Aufnahme** schneidet das Empfangsaudio als WAV in `%APPDATA%\RTTY-FT991A\Aufnahmen` mit.
-  Diese Aufnahmen brauchen wir für die Testbank mit echten FT-991A-Signalen.
+### Wenig Platz auf dem Bildschirm
+
+Das Fenster passt sich an. Auf kleinen Bildschirmen oder mit Windows-Skalierung (z. B. 1920×1000 bei 125 %) werden
+einzelne Bereiche verkleinert oder ausgeblendet, damit der dekodierte Text lesbar bleibt:
+
+* **Wasserfall:** ohne gespeicherte Höhe nimmt er knapp die Hälfte der Höhe (140–300 Punkte). Die Trennlinie unter dem
+  Wasserfall lässt sich ziehen, die Höhe wird gespeichert.
+* **Vergleich (KI/ML/ATC):** wird ausgeblendet, wenn die Decoder-Kachel niedriger als etwa 190 Punkte ist. Der Knopf
+  zeigt dann **„Vergleich ⇕“** in grauer Schrift. Ein Klick darauf verkleinert den Wasserfall so weit, dass der
+  Vergleich wieder passt.
+* **„Rufzeichen erkannt“:** die Leiste wird unter etwa 140 Punkten Kachelhöhe ausgeblendet.
+* **Dekodierter Text:** zeigt mindestens zwei Zeilen und scrollt immer zur neuesten Zeile.
+* **Makrotasten:** lange Beschriftungen werden mit „…“ gekürzt. Der volle Text steht im Tooltip.
+* **QSO-Assistent:** im Contest stehen RST und Austausch statt Name und QTH.
+
+![Einstellungen](docs/bilder/einstellungen.png)
+
+## Herkunft und Bearbeitung
+
+![Info-Fenster](docs/bilder/info.png)
+
+Dieses Programm ist eine **bearbeitete Fassung** freier Software:
+
+* **IonoTTY** von **OK2ZAW**: RTTY-Decoder A/B/C, AFSK-Modulator, Spektrum. GPL-3.0.
+  <https://github.com/ok2zaw/IonoTTY>. Quelltext in `native/ionotty` (Stand `0a80f60`).
+* **IonoSpotter** von **OK1HRA**: Teile des Decoderkerns in IonoTTY. GPL-3.0.
+* **DeepRTTY** von **e04**: neuronales Netz und Gewichte. MIT-Lizenz.
+* **CWKey FT-991A Edition 0.9.9** (IZ0JNY, IC8TEM, DA6NEL): CAT FT-991A, rigctld, Lizenzwächter, Makros, Contest,
+  Logbuch, Design. GPL-3.0. <https://github.com/da6nel/cwkey-ft991a>
+
+**Bearbeitet von DA6NEL (2026).** Neu bzw. geändert: Abstimmung der drei Decoder pro Zeichen, Kontextkorrektur,
+Oberfläche in C#/Avalonia, Wasserfall mit Baudot-Bits, QSO-Assistent mit Auto-Ausfüllen, DX-Cluster, Bandplan,
+Einstellungen sichern/laden. In IonoTTY geändert: `native/ionotty/core/deep.c` und `deep.h` (Zeitstempel je Zeichen
+für die Abstimmung). Geänderte Dateien tragen den Vermerk **DA6NEL**. Wer dieses Programm weiter verändert, muss nach
+der GPL-3.0 die eigenen Änderungen kenntlich machen und die Hinweise auf das Original und auf DA6NEL erhalten.
+
+Alle Fremdkomponenten mit Lizenzen stehen in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ## Testbank
 
-`rtty-cli bench <Ordner>` misst die Zeichenfehlerrate (CER) jedes Decoders, der Abstimmung und der
-Korrektur. Der Ordner enthält WAV-Dateien, gleichnamige `.txt` mit dem gesendeten Text und eine `manifest.csv`
-(Format wie in IonoTTY `WAV-test`).
+`rtty-cli bench <Ordner>` misst die Zeichenfehlerrate (CER) jedes Decoders, der Abstimmung und der Korrektur
+(WAV-Dateien mit gleichnamiger `.txt` und `manifest.csv`, Format wie IonoTTY `WAV-test`).
 
-Ergebnis mit den Aufnahmen aus IonoTTY (mittlere CER, kleiner ist besser):
+| Satz | ML | ATC | KI | Abstimmung |
+|---|---|---|---|---|
+| set1 (22 Dateien, verschiedene Baud/Shift, +30…−5 dB) | 11,5 % | 16,5 % | 14,2 % | **1,3 %** |
+| set2 (27 Dateien, schwer: −6…−10 dB, QSB, QRM) | 46,6 % | 45,9 % | 13,8 % | **13,8 %** |
 
-| Satz | ML | ATC | KI | Abstimmung | + Korrektur |
-|---|---|---|---|---|---|
-| set1 (22 Dateien, verschiedene Baud/Shift, +30…−5 dB) | 11,5 % | 16,5 % | 14,2 % | **1,3 %** | 1,3 % |
-| set2 (27 Dateien, schwer: −6…−10 dB, QSB, QRM) | 46,6 % | 45,9 % | 13,8 % | **13,8 %** | 13,7 % |
+## Bekannte Grenzen
 
-Bei 45,45 Bd / 170 Hz trägt der KI-Decoder fast alles, die Abstimmung folgt ihm und markiert, wo ML und ATC
-anderer Meinung sind. Bei 50/75 Bd oder 850 Hz Shift arbeitet der KI-Decoder nicht, dann entscheiden ML und ATC.
-
-## Bekannte Grenzen der Testversion
-
-* Der KI-Decoder läuft nur bei 45,45 Bd / 170 Hz und ist 1,5–6 s verzögert. Bis er läuft, zeigt die
-  Abstimmung zuerst ML/ATC an.
-* Die Decoder sind nicht für mehrere gleichzeitige Instanzen gebaut: ein Programm, ein Empfangskanal.
-* Senden nur per AFSK in DATA-LSB. FSK über DTR/RTS kommt später.
-* Bei reinem `RYRYRY` kann die Bit-Synchronisation um ein Bit verrutschen (`UJUJ`); normaler Text rastet richtig ein.
-* Die Kontextkorrektur ist mit Testfällen geprüft, aber noch nicht mit echten Signalen.
+* Der KI-Decoder läuft nur bei 45,45 Bd / 170 Hz und ist 1,5–6 s verzögert. Bis dahin zeigt die Abstimmung ML/ATC.
+* Ein Empfangskanal pro Programm. Ein Mehrkanal-Skimmer (eigene Rufzeichenerkennung im Wasserfall) ist geplant.
+* Senden nur per AFSK in DATA-LSB. FSK über DTR/RTS ist geplant.
 
 ## Bauen
 
@@ -90,9 +150,11 @@ cmake -S native -B build-win -DCMAKE_TOOLCHAIN_FILE=$PWD/native/mingw-w64.cmake 
 dotnet publish src/Rtty.App -c Release -r win-x64 -p:RttyEngDir=build-win
 ```
 
-Unter Linux baut `cmake -S native -B native/build` die `librttyeng.so` für `dotnet test`.
-GitHub Actions baut bei jedem Push die zip-Datei (siehe `.github/workflows/build.yml`).
+GitHub Actions baut bei jedem Push die zip-Datei (`.github/workflows/build.yml`).
 
 ## Lizenz
 
-GPL-3.0-or-later, wie IonoTTY. Siehe `LICENSE` und `THIRD-PARTY-NOTICES.txt`.
+Copyright © 2026 DA6NEL, auf Basis von IonoTTY © OK2ZAW.
+GNU General Public License v3.0 oder später. Siehe [LICENSE](LICENSE). Ohne jede Gewährleistung.
+
+73 de DA6NEL

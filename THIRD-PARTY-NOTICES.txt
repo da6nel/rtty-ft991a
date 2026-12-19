@@ -6,7 +6,8 @@ Dieses Programm enthält oder nutzt:
 IonoTTY (RTTY-Decoder A/B/C, AFSK-Modulator, Spektrum)
   https://github.com/ok2zaw/IonoTTY — Copyright OK2ZAW — GPL-3.0
   Quelltext in native/ionotty (Stand 0a80f6022a605076b1dbd90ece21545e4ed4b9ea),
-  geändert: deep.c/deep.h (Zeitstempel je Zeichen für die Abstimmung).
+  geändert von DA6NEL (2026): deep.c/deep.h (Zeitstempel je Zeichen für die Abstimmung).
+  Diese Edition ist eine von DA6NEL bearbeitete und erweiterte Fassung von IonoTTY.
 
 IonoSpotter (Teile des Decoderkerns in IonoTTY)
   Copyright OK1HRA — GPL-3.0
