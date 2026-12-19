@@ -86,7 +86,7 @@ namespace Rtty.App
                 p.Children.Add(new TextBlock { Text = text, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(fg) });
                 return new Button
                 {
-                    Content = p, Width = 122, Margin = new Thickness(6, 0, 0, 0), CornerRadius = new CornerRadius(6), HorizontalContentAlignment = HorizontalAlignment.Center,
+                    Content = p, Width = 140, Margin = new Thickness(6, 0, 0, 0), CornerRadius = new CornerRadius(6), HorizontalContentAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(bg), BorderBrush = new SolidColorBrush(line), BorderThickness = new Thickness(1),
                 };
@@ -183,6 +183,7 @@ namespace Rtty.App
         private void ClearQsoFields()
         {
             _call.Text = ""; _name.Text = ""; _qth.Text = ""; _exch.Text = ""; _rstS.Text = "599"; _rstR.Text = "599";
+            ResetAutoFill();
             UpdateQso();
         }
 

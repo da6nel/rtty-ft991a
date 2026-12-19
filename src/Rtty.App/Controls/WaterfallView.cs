@@ -317,6 +317,8 @@ namespace Rtty.App.Controls
                     ctx.FillRectangle(br, new Rect(x, mark ? yB + 13 : yB, bw, 10));
                 }
             }
+            // Beschriftung auf eigenem Grund, damit links hinauslaufende Zeichen sie nicht überdecken
+            ctx.FillRectangle(new SolidColorBrush(Ui.Panel), new Rect(0, yL, lbl.Width + 10, yB + 24 - yL));
             ctx.DrawText(lbl, new Point(4, yB + 6));
         }
 

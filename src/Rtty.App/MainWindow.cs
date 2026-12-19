@@ -98,7 +98,7 @@ namespace Rtty.App
             _st.Log += line => Dispatcher.UIThread.Post(() => OnLog(line));
             _st.Raw += (d, list) => { if (d == DecoderId.A) _water.AddChars(list); };
             _st.Voted += v => _compare.Add(v);
-            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); CqHeardText(new string(sh.Select(c => c.C).ToArray())); };
+            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); string t = new string(sh.Select(c => c.C).ToArray()); CqHeardText(t); AutoFill(t); };
             _st.Sent += t => _text.AddSent(t);
             _st.TxChanged += on => Dispatcher.UIThread.Post(() => OnTx(on));
             MainLog.Custom = s.LogFile;
@@ -411,6 +411,7 @@ namespace Rtty.App
             Add(fields, _nameField, 2, 0); Add(fields, _qthField, 2, 2);
             Grid.SetColumnSpan(_exchField, 3); Add(fields, _exchField, 2, 0);
             _exch.FontFamily = Ui.Mono;
+            foreach (var b in new[] { _exch, _rstR, _name, _qth }) HookAutoFill(b);
             var qso = new StackPanel { Spacing = 7, Children = { Ui.Label("QSO-ASSISTENT"), callRow, _qBadgeBox, fields } };
             var qCard = Ui.Card(new ScrollViewer { Content = qso, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }, new Thickness(14, 10));
             ToolTip.SetTip(qCard, "Rufzeichen im Text anklicken übernimmt es. Strg + L loggt; im Contest F9 loggt, F10 verwirft.");
@@ -646,8 +647,62 @@ namespace Rtty.App
                 .Replace("{NR}", _s.ContestNr.ToString("D3", CultureInfo.InvariantCulture));
         }
 
+        // ---- QSO-Assistent: Felder aus dem dekodierten Text übernehmen (wie CWKey), grün umrandet
+        private readonly System.Text.StringBuilder _rxRecent = new();
+        private readonly HashSet<TextBox> _autoFilled = new();
+        private bool _autoSetting;
+
+        private void AutoFill(string text)
+        {
+            if (_st.Transmitting) return;
+            _rxRecent.Append(text);
+            if (_rxRecent.Length > 240) _rxRecent.Remove(0, _rxRecent.Length - 240);
+            if ((_call.Text ?? "").Trim().Length < 3) return;
+            string recent = _rxRecent.ToString().Replace('\r', ' ').Replace('\n', ' ');
+            if (_s.ContestMode)
+            {
+                var ex = QsoParse.Exchange(recent, _s.MyCall, _s.ContestRcvdFields);
+                if (ex != null) Fill(_exch, ex);
+            }
+            else
+            {
+                var (rst, name, qth) = QsoParse.Ragchew(recent);
+                if (rst != null) Fill(_rstR, rst);
+                if (name != null) Fill(_name, name);
+                if (qth != null) Fill(_qth, qth);
+            }
+        }
+
+        /// <summary>Feld füllen, wenn es leer ist oder schon automatisch gefüllt war (von Hand Geschriebenes bleibt).</summary>
+        private void Fill(TextBox box, string value)
+        {
+            string cur = (box.Text ?? "").Trim();
+            bool mayChange = cur.Length == 0 || _autoFilled.Contains(box) || (box == _rstR && cur == "599");
+            if (!mayChange || cur == value) return;
+            _autoSetting = true;
+            try { box.Text = value; } finally { _autoSetting = false; }
+            _autoFilled.Add(box);
+            box.BorderBrush = Ui.B(Ui.Ok);
+            ToolTip.SetTip(box, "Grün umrandet: aus dem dekodierten Text übernommen");
+        }
+
+        private void HookAutoFill(TextBox box) => box.TextChanged += (_, _) =>
+        {
+            if (_autoSetting) return;
+            _autoFilled.Remove(box);
+            box.BorderBrush = Ui.B(Ui.Border2);
+        };
+
+        private void ResetAutoFill()
+        {
+            _rxRecent.Clear();
+            foreach (var b in _autoFilled) b.BorderBrush = Ui.B(Ui.Border2);
+            _autoFilled.Clear();
+        }
+
         private void SetCall(string call)
         {
+            if (!string.Equals(call, (_call.Text ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ResetAutoFill();
             _call.Text = call;
             _qsoStart = DateTime.UtcNow;
             UpdateQso();
@@ -718,6 +773,7 @@ namespace Rtty.App
                 _st.Corrector.KnownCalls.Add(c);
                 _text.AddInfo($"· geloggt: {c} {q.FrequencyHz / 1000.0:0.0} kHz RST {q.RstSent}/{q.RstRcvd} → {MainLog.FilePath}");
                 _call.Text = ""; _name.Text = ""; _qth.Text = ""; _rstS.Text = "599"; _rstR.Text = "599";
+                ResetAutoFill();
             }
             catch (Exception ex) { _text.AddInfo("· Logbuch: " + ex.Message); }
         }
