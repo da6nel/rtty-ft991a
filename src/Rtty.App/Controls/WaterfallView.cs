@@ -1,4 +1,4 @@
-// RTTY · FT-991A Edition · DA6NEL — Variante A: Wasserfall, Buchstaben und die 5 Baudot-Bits auf einer Zeitachse
+// RTTY · FT-991A Edition · DA6NEL — Wasserfall über die ganze Bandbreite, darunter Buchstaben und Baudot-Bits
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
@@ -16,16 +16,19 @@ using Rtty.Decoding;
 namespace Rtty.App.Controls
 {
     /// <summary>
-    /// Die Zeit läuft von links nach rechts (rechts = jetzt), die Frequenz senkrecht um Mark (bernstein) und Space (cyan).
-    /// Unter dem Wasserfall stehen die Buchstaben von Decoder A an ihrer Stelle, darunter je Zeichen Startbit, die fünf
-    /// Datenbits (Mark unten, Space oben, Helligkeit = Sicherheit des Bits) und das Stoppbit. Ein Klick setzt Mark.
+    /// Oben die Frequenzskala (Audio-Hz, bei bekannter Frequenz auch kHz am Funkgerät) und das Spektrum, darunter der
+    /// Wasserfall: Frequenz waagrecht über die ganze Bandbreite, neue Zeilen kommen oben hinzu und laufen nach unten.
+    /// Mark (bernstein) und Space (cyan) als senkrechte Linien. Unten eine Leiste mit den Buchstaben von Decoder A und
+    /// je Zeichen Startbit, 5 Datenbits und Stoppbit (die Zeit läuft dort nach rechts). Ein Klick rastet auf das
+    /// nächste RTTY-Signal ein (Mark und Space mit der eingestellten Shift).
     /// </summary>
     public sealed class WaterfallView : Control
     {
-        private const double LetterH = 24, BitsH = 30;
-        private const int Cap = 900;                      // Spalten ≈ 10 s
-        private readonly List<(double t, float[] col)> _cols = new();
+        private const double ScaleH = 18, SpecH = 44, LetterH = 22, BitsH = 28;
+        private const int Cap = 600;                       // Zeilen ≈ 28 s
+        private readonly List<float[]> _rows = new();     // neueste zuletzt
         private readonly List<DecodedChar> _chars = new();
+        private float[]? _avg;                             // geglättetes Spektrum
         private WriteableBitmap? _bmp;
         private bool _dirty = true;
         private double _floor = -60, _top = -20;
@@ -33,36 +36,47 @@ namespace Rtty.App.Controls
 
         public double Mark { get; set; } = 2125;
         public double Space { get; set; } = 2295;
-        public double BinHz { get; set; } = 11025.0 / 512;
-        /// <summary>Sekunden, die der Wasserfall zeigt.</summary>
+        public double BinHz { get; set; } = 11025.0 / 2048;
+        /// <summary>Sichtbarer Bereich (Audio-Hz).</summary>
+        public double LoHz { get; set; } = 200;
+        public double HiHz { get; set; } = 3000;
+        /// <summary>Sekunden in der Bit-Leiste.</summary>
         public double Seconds { get; set; } = 7.0;
         public double Now { get; set; }
         public double Baud { get; set; } = 45.45;
         public bool Transmitting { get; set; }
+        /// <summary>Frequenz am Funkgerät (Hz) für die kHz-Skala, 0 = unbekannt. DATA-LSB: HF = Anzeige − Audio.</summary>
+        public long DialHz { get; set; }
+        public bool Lsb { get; set; } = true;
 
-        /// <summary>Klick: neue Mark-Frequenz (Hz).</summary>
+        /// <summary>Klick: neue Mark-Frequenz (Hz), schon auf das Signal eingerastet.</summary>
         public event Action<double>? MarkClicked;
 
-        public double LoHz => Math.Min(Mark, Space) - 170;
-        public double HiHz => Math.Max(Mark, Space) + 170;
-        public double WaterH => Math.Max(20, Bounds.Height - LetterH - BitsH);
+        private double WaterTop => ScaleH + SpecH;
+        private double StripH => LetterH + BitsH + 4;
+        public double WaterH => Math.Max(20, Bounds.Height - WaterTop - StripH);
+        private double X(double hz) => (hz - LoHz) / (HiHz - LoHz) * Bounds.Width;
+        private double Hz(double x) => LoHz + x / Math.Max(1, Bounds.Width) * (HiHz - LoHz);
 
         public void AddColumns(List<(double t, float[] db)> cols)
         {
             if (cols.Count == 0) return;
-            int b0 = Math.Max(0, (int)(LoHz / BinHz)), b1 = (int)Math.Ceiling(HiHz / BinHz);
-            foreach (var (t, db) in cols)
+            foreach (var (_, db) in cols)
             {
-                var c = new float[b1 - b0 + 1];
-                for (int i = 0; i < c.Length && b0 + i < db.Length; i++) c[i] = db[b0 + i];
-                _cols.Add((t, c));
-                // Rauschboden und Spitze langsam nachführen
-                var sorted = (float[])c.Clone();
-                Array.Sort(sorted);
-                _floor += 0.02 * (sorted[sorted.Length / 3] - _floor);
-                _top += 0.02 * (Math.Max(sorted[^1], (float)_floor + 25) - _top);
+                _rows.Add(db);
+                if (_avg == null || _avg.Length != db.Length) _avg = (float[])db.Clone();
+                else for (int i = 0; i < db.Length; i++) _avg[i] += 0.25f * (db[i] - _avg[i]);
+                int b0 = (int)(LoHz / BinHz), b1 = Math.Min(db.Length - 1, (int)(HiHz / BinHz));
+                if (b1 > b0 + 10)
+                {
+                    var band = new float[b1 - b0];
+                    Array.Copy(db, b0, band, 0, band.Length);
+                    Array.Sort(band);
+                    _floor += 0.03 * (band[band.Length / 3] - _floor);
+                    _top += 0.03 * (Math.Max(band[^1], (float)_floor + 25) - _top);
+                }
             }
-            if (_cols.Count > Cap) _cols.RemoveRange(0, _cols.Count - Cap);
+            if (_rows.Count > Cap) _rows.RemoveRange(0, _rows.Count - Cap);
             _dirty = true;
             InvalidateVisual();
         }
@@ -74,98 +88,161 @@ namespace Rtty.App.Controls
             InvalidateVisual();
         }
 
-        public void ClearColumns() { _cols.Clear(); _dirty = true; InvalidateVisual(); }
+        public void ClearColumns() { _chars.Clear(); InvalidateVisual(); }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
             var p = e.GetPosition(this);
-            if (p.Y > WaterH) return;
-            double hz = HiHz - p.Y / WaterH * (HiHz - LoHz);
-            MarkClicked?.Invoke(hz);
+            if (p.Y > WaterTop + WaterH) return;
+            MarkClicked?.Invoke(Snap(Hz(p.X)));
         }
 
-        private double X(double t) => Bounds.Width - (Now - t) / Seconds * Bounds.Width;
-        public double Y(double hz) => (HiHz - hz) / (HiHz - LoHz) * WaterH;
+        /// <summary>
+        /// Das Paar (Mark, Mark+Shift) mit dem stärksten schwächeren Ton im Umkreis des Klicks; geklickt werden darf auf
+        /// Mark, Space oder dazwischen. Ohne deutliches Signal gilt der Klick selbst als Mark.
+        /// </summary>
+        public double Snap(double hz)
+        {
+            double shift = Math.Abs(Space - Mark);
+            if (_avg == null || shift < 20) return hz;
+            double Lvl(double f)
+            {
+                int k = (int)Math.Round(f / BinHz);
+                if (k < 1 || k + 1 >= _avg.Length) return -200;
+                return Math.Max(_avg[k], Math.Max(_avg[k - 1], _avg[k + 1]));
+            }
+            double best = double.NegativeInfinity, bestM = hz;
+            for (double m = hz - shift - 40; m <= hz + 40; m += 1)
+            {
+                double v = Math.Min(Lvl(m), Lvl(m + shift)) - 0.02 * Math.Abs(m + shift / 2 - hz);
+                if (v > best) { best = v; bestM = m; }
+            }
+            return best > _floor + 8 ? Math.Round(bestM) : Math.Round(hz);
+        }
 
         public override void Render(DrawingContext ctx)
         {
-            var w = Bounds.Width;
-            var h = WaterH;
+            double w = Bounds.Width, h = WaterH;
             ctx.FillRectangle(Ui.B(Color.Parse("#080B12")), new Rect(0, 0, w, Bounds.Height));
             if (w < 10) return;
+            DrawScale(ctx, w);
+            DrawSpectrum(ctx, w);
             DrawWater(ctx, w, h);
-            // Raster je Sekunde
-            var grid = new Pen(new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)), 1);
-            for (double t = Math.Floor(Now); t > Now - Seconds; t -= 1) ctx.DrawLine(grid, new Point(X(t), 0), new Point(X(t), h));
-            var penM = new Pen(new SolidColorBrush(Ui.Mark, 0.55), 1);
-            var penS = new Pen(new SolidColorBrush(Ui.Space, 0.55), 1);
-            ctx.DrawLine(penM, new Point(0, Y(Mark)), new Point(w, Y(Mark)));
-            ctx.DrawLine(penS, new Point(0, Y(Space)), new Point(w, Y(Space)));
-            if (Transmitting)
+            double y0 = ScaleH, y1 = WaterTop + h;
+            // Signalbereich hervorheben, Linien für Mark und Space
+            double xm = X(Mark), xs = X(Space);
+            ctx.FillRectangle(new SolidColorBrush(Colors.White, 0.05), new Rect(Math.Min(xm, xs), y0, Math.Abs(xs - xm), y1 - y0));
+            ctx.DrawLine(new Pen(new SolidColorBrush(Ui.Mark, 0.8), 1.2), new Point(xm, y0), new Point(xm, y1));
+            ctx.DrawLine(new Pen(new SolidColorBrush(Ui.Space, 0.8), 1.2), new Point(xs, y0), new Point(xs, y1));
+            if (Transmitting) ctx.DrawText(Text("SENDEN", 13, Ui.OnAir, true), new Point(8, WaterTop + 6));
+            DrawLetters(ctx, w, y1 + 2);
+        }
+
+        private void DrawScale(DrawingContext ctx, double w)
+        {
+            var tick = new Pen(new SolidColorBrush(Ui.Faint, 0.6), 1);
+            var grid = new Pen(new SolidColorBrush(Colors.White, 0.06), 1);
+            for (int f = (int)Math.Ceiling(LoHz / 100) * 100; f <= HiHz; f += 100)
             {
-                var ft = Text("SENDEN", 13, Ui.OnAir, true);
-                ctx.DrawText(ft, new Point(8, 6));
+                double x = X(f);
+                bool major = f % 500 == 0;
+                ctx.DrawLine(tick, new Point(x, ScaleH - (major ? 6 : 3)), new Point(x, ScaleH));
+                if (major) ctx.DrawLine(grid, new Point(x, ScaleH), new Point(x, WaterTop + WaterH));
+                if (!major) continue;
+                string s = DialHz > 0 ? ((DialHz + (Lsb ? -f : f)) / 1000.0).ToString("0.0", Lang.De) : f.ToString();
+                var ft = Text(s, 11, Ui.Dim, false);
+                ctx.DrawText(ft, new Point(Math.Clamp(x - ft.Width / 2, 0, w - ft.Width), 1));
             }
-            DrawLetters(ctx, w, h);
+            // Mark/Space beschriften
+            var fm = Text($"M {Mark:0}", 11, Ui.Mark, true);
+            var fs = Text($"S {Space:0}", 11, Ui.Space, true);
+            double xm = X(Mark), xs = X(Space);
+            bool spaceRight = xs >= xm;
+            ctx.FillRectangle(Ui.B(Color.Parse("#080B12")), new Rect((spaceRight ? xm - fm.Width - 4 : xm + 2), ScaleH + 1, fm.Width + 2, 14));
+            ctx.DrawText(fm, new Point(spaceRight ? xm - fm.Width - 3 : xm + 3, ScaleH + 1));
+            ctx.DrawText(fs, new Point(spaceRight ? xs + 3 : xs - fs.Width - 3, ScaleH + 1));
+        }
+
+        private void DrawSpectrum(DrawingContext ctx, double w)
+        {
+            if (_avg == null) return;
+            double span = Math.Max(10, _top - _floor + 6);
+            double yb = WaterTop - 2;
+            var geo = new StreamGeometry();
+            using (var g = geo.Open())
+            {
+                g.BeginFigure(new Point(0, yb), true);
+                for (int x = 0; x < (int)w; x += 2)
+                {
+                    double f0 = Hz(x), f1 = Hz(x + 2);
+                    int k0 = Math.Max(0, (int)(f0 / BinHz)), k1 = Math.Min(_avg.Length - 1, (int)(f1 / BinHz));
+                    double v = -200;
+                    for (int k = k0; k <= Math.Max(k0, k1); k++) v = Math.Max(v, _avg[k]);
+                    double y = yb - Math.Clamp((v - _floor + 3) / span, 0, 1) * (SpecH - 6);
+                    g.LineTo(new Point(x, y));
+                }
+                g.LineTo(new Point(w, yb));
+                g.EndFigure(true);
+            }
+            ctx.DrawGeometry(new SolidColorBrush(Ui.AccentBorder, 0.35), new Pen(new SolidColorBrush(Ui.Accent, 0.9), 1), geo);
         }
 
         private void DrawWater(DrawingContext ctx, double w, double h)
         {
             int pw = Math.Max(1, (int)w), ph = Math.Max(1, (int)h);
-            if (_bmp == null || _bmp.PixelSize.Width != pw || _bmp.PixelSize.Height != ph) { _bmp?.Dispose(); _bmp = new WriteableBitmap(new PixelSize(pw, ph), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul); _dirty = true; }
-            if (_dirty && _cols.Count > 0)
+            if (_bmp == null || _bmp.PixelSize.Width != pw || _bmp.PixelSize.Height != ph)
+            {
+                _bmp?.Dispose();
+                _bmp = new WriteableBitmap(new PixelSize(pw, ph), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+                _dirty = true;
+            }
+            if (_dirty)
             {
                 using var fb = _bmp.Lock();
                 var px = new int[pw * ph];
+                Array.Fill(px, _pal[0]);
                 double span = Math.Max(10, _top - _floor);
-                double bins = _cols[^1].col.Length;
-                double lo = Math.Max(0, (int)(LoHz / BinHz)) * BinHz;
-                // Spalte für Spalte von rechts (jetzt) nach links
-                int ci = _cols.Count - 1;
-                for (int x = pw - 1; x >= 0 && ci >= 0; x--)
+                // Bin je Bildspalte einmal berechnen
+                var k0 = new int[pw]; var fr = new double[pw];
+                for (int x = 0; x < pw; x++) { double b = Hz(x + 0.5) / BinHz; k0[x] = (int)b; fr[x] = b - k0[x]; }
+                // oben die neueste Zeile, eine Bildzeile je FFT-Zeile
+                for (int y = 0; y < ph && y < _rows.Count; y++)
                 {
-                    double t = Now - (pw - 1 - x) / (double)pw * Seconds;
-                    while (ci > 0 && _cols[ci].t > t) ci--;
-                    var col = _cols[ci].col;
-                    if (Math.Abs(_cols[ci].t - t) > 0.1) continue;
-                    for (int y = 0; y < ph; y++)
+                    var row = _rows[_rows.Count - 1 - y];
+                    int o = y * pw;
+                    for (int x = 0; x < pw; x++)
                     {
-                        double hz = HiHz - (y + 0.5) / ph * (HiHz - LoHz);
-                        double fb2 = (hz - lo) / BinHz;
-                        int k = (int)fb2;
-                        if (k < 0 || k + 1 >= col.Length) continue;
-                        double v = col[k] + (fb2 - k) * (col[k + 1] - col[k]);
-                        int idx = (int)Math.Clamp((v - _floor) / span * 255, 0, 255);
-                        px[y * pw + x] = _pal[idx];
+                        int k = k0[x];
+                        if (k < 0 || k + 1 >= row.Length) continue;
+                        double v = row[k] + fr[x] * (row[k + 1] - row[k]);
+                        px[o + x] = _pal[(int)Math.Clamp((v - _floor) / span * 255, 0, 255)];
                     }
                 }
                 Marshal.Copy(px, 0, fb.Address, px.Length);
                 _dirty = false;
             }
-            ctx.DrawImage(_bmp, new Rect(0, 0, pw, ph));
+            ctx.DrawImage(_bmp, new Rect(0, WaterTop, pw, ph));
         }
 
-        private void DrawLetters(DrawingContext ctx, double w, double h)
+        private void DrawLetters(DrawingContext ctx, double w, double top)
         {
-            double bit = 1.0 / Math.Max(20, Baud);
-            double charT = 7.5 * bit;
-            double yL = h + 2, yB = h + LetterH + 2;
+            double charT = 7.5 / Math.Max(20, Baud);
+            double yL = top, yB = top + LetterH;
+            double XT(double t) => w - (Now - t) / Seconds * w;
+            var lbl = Text("Baudot", 10, Ui.Faint, false);
             foreach (var c in _chars)
             {
-                // Zeitstempel = Ende des Stoppbits: das Zeichen beginnt 7,5 Bit davor
-                double t0 = c.T - charT;
-                double x0 = X(t0), x1 = X(c.T);
+                double x0 = XT(c.T - charT), x1 = XT(c.T);   // Zeitstempel = Ende des Stoppbits
                 if (x1 < 0 || x0 > w) continue;
                 string s = c.C == ' ' ? "␣" : c.C == '\r' ? "↵" : c.C == '\n' ? "" : c.C.ToString();
                 if (s.Length > 0)
                 {
                     var col = c.C == ' ' ? Ui.Faint : Ui.Text;
-                    var ft = Text(s, 17, Color.FromArgb((byte)(100 + c.Conf * 155 / 255), col.R, col.G, col.B), true);
+                    var ft = Text(s, 16, Color.FromArgb((byte)(100 + c.Conf * 155 / 255), col.R, col.G, col.B), true);
                     ctx.DrawText(ft, new Point((x0 + x1) / 2 - ft.Width / 2, yL));
                 }
                 double bw = Math.Max(1.5, (x1 - x0) / 7.5 - 0.8);
-                // Startbit (Space), 5 Datenbits, Stoppbit (Mark)
                 for (int k = 0; k < 7; k++)
                 {
                     bool mark; double conf;
@@ -178,11 +255,11 @@ namespace Rtty.App.Controls
                         conf = c.Llr.Length >= 5 ? Math.Clamp(Math.Abs(l) / 6.0, 0.25, 1) : 0.7;
                     }
                     double x = x0 + k * (x1 - x0) / 7.5;
-                    var colr = mark ? Ui.Mark : Ui.Space;
-                    var br = new SolidColorBrush(colr, k is 0 or 6 ? 0.35 : conf);
-                    ctx.FillRectangle(br, new Rect(x, mark ? yB + 14 : yB, bw, 11));
+                    var br = new SolidColorBrush(mark ? Ui.Mark : Ui.Space, k is 0 or 6 ? 0.35 : conf);
+                    ctx.FillRectangle(br, new Rect(x, mark ? yB + 13 : yB, bw, 10));
                 }
             }
+            ctx.DrawText(lbl, new Point(4, yB + 6));
         }
 
         private static FormattedText Text(string s, double size, Color c, bool bold) =>

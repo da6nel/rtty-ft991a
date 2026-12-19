@@ -58,6 +58,8 @@ struct Reng {
   DeepDec   *deep;
   unsigned   deep_gen;
   int64_t    deep_t0;         /* nin when deep was made                     */
+  int        deep_rev;        /* polarity decoder C runs with               */
+  int64_t    flip_since;      /* A elected the other polarity since (nin), -1 */
   float     *win;
   RttyChar   dout[1024];
   int64_t    dts[1024];
@@ -132,6 +134,8 @@ static void rebuild_locked(Reng *e) {
     else if (fabs(P->baud - 45.45) > 3.0 || fabs(shift - 170.0) > 15.0) e->deep_state = 2;
     else {
       e->deep = deep_new(RENG_FS, P->mark, P->space, P->rev, P->deep_lowcpu ? 2.0 : 0.5);
+      e->deep_rev = P->rev;
+      e->flip_since = -1;
       if (e->deep) deep_set_window(e->deep, P->deep_lowcpu ? 8.0 : 6.0, 0.5);
       e->deep_t0 = e->nin;
       e->deep_state = e->deep ? 1 : 3;
@@ -139,6 +143,28 @@ static void rebuild_locked(Reng *e) {
   }
 #endif
 }
+
+#ifdef IONOTTY_DEEP
+/* Decoder C has no polarity detection of its own: A runs both polarities and
+ * elects one. When A has held the other polarity for 2 s with the squelch
+ * open, C is rebuilt with it (RTTY FT-991A Edition: REV set wrongly gave C,
+ * and with it the vote, pure garbage). */
+static void deep_follow_polarity(Reng *e, const RttyStatus *as) {
+  if (!e->deep) return;
+  if (!as->acquired || !as->sq_open || (as->reversed != 0) == (e->deep_rev != 0)) { e->flip_since = -1; return; }
+  if (e->flip_since < 0) { e->flip_since = e->nin; return; }
+  if (e->nin - e->flip_since < 2 * RENG_FS) return;
+  const RengParams *P = &e->P;
+  deep_free(e->deep);
+  e->deep_rev = as->reversed != 0;
+  e->deep = deep_new(RENG_FS, P->mark, P->space, e->deep_rev, P->deep_lowcpu ? 2.0 : 0.5);
+  if (e->deep) deep_set_window(e->deep, P->deep_lowcpu ? 8.0 : 6.0, 0.5);
+  e->deep_gen++;
+  e->deep_t0 = e->nin;
+  e->deep_state = e->deep ? 1 : 3;
+  e->flip_since = -1;
+}
+#endif
 
 /* one window of decoder C, if one is due; 1 = ran */
 static int deep_step(Reng *e) {
@@ -278,6 +304,13 @@ RENG_API void reng_push(Reng *e, const float *x, int n) {
           if (e->deep) deep_set_offset(e->deep, as.centre_hz * (e->P.mark > e->P.space ? 1.0 : -1.0));
 #endif
         }
+#ifdef IONOTTY_DEEP
+        if (e->dec[0]) {
+          RttyStatus ps;
+          rtty_status(e->dec[0], &ps);
+          deep_follow_polarity(e, &ps);
+        }
+#endif
       }
 #ifdef IONOTTY_DEEP
       else if (e->deep) {

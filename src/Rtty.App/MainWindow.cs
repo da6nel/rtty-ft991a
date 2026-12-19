@@ -56,13 +56,9 @@ namespace Rtty.App
 
         // Mitte
         private readonly WaterfallView _water = new();
-        private readonly SpectrumView _spec = new() { Width = 90 };
         private readonly TuneView _tune = new() { Width = 180, Height = 180 };
         private readonly TextBlock _tuneState = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
         private readonly TextBlock _tuneHz = Ui.MonoText("", 14);
-        private readonly TextBlock _lblSpace = new() { FontFamily = Ui.Mono, FontSize = 12, Foreground = Ui.B(Ui.Space), TextAlignment = TextAlignment.Right };
-        private readonly TextBlock _lblMark = new() { FontFamily = Ui.Mono, FontSize = 12, Foreground = Ui.B(Ui.Mark), TextAlignment = TextAlignment.Right };
-        private readonly Canvas _labels = new() { Width = 58 };
 
         // unten
         private readonly DecodeView _text = new();
@@ -132,7 +128,7 @@ namespace Rtty.App
 
         private Control Build()
         {
-            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,262,8,*,8,36,8,40") };
+            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,300,8,*,8,36,8,40") };
             Add(root, BuildHeader(), 0);
             Add(root, BuildRigBar(), 2);
             Add(root, BuildMiddle(), 4);
@@ -306,13 +302,6 @@ namespace Rtty.App
         private Control BuildMiddle()
         {
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,232") };
-            _labels.Children.Add(_lblSpace);
-            _labels.Children.Add(_lblMark);
-            var bits = new TextBlock { Text = "5 Bit\nBaudot", FontSize = 11, FontFamily = Ui.Mono, Foreground = Ui.B(Ui.Dim), TextAlignment = TextAlignment.Right, Width = 50 };
-            _labels.Children.Add(bits);
-            _labels.SizeChanged += (_, _) => PlaceLabels();
-            _water.SizeChanged += (_, _) => PlaceLabels();
-            Canvas.SetLeft(bits, 0);
             _water.MarkClicked += hz =>
             {
                 _st.SetMark(hz, _s);
@@ -320,15 +309,9 @@ namespace Rtty.App
                 ApplyToggles();
                 _water.ClearColumns();
             };
-            ToolTip.SetTip(_water, "Klick setzt Mark (bernstein); Space liegt Shift darüber (cyan)");
-            var specCol = new DockPanel { Margin = new Thickness(4, 0, 0, 0) };
-            var specLbl = new TextBlock { Text = "Spektrum", FontSize = 11, Foreground = Ui.B(Ui.Dim), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-            DockPanel.SetDock(specLbl, Dock.Bottom);
-            specCol.Children.Add(specLbl);
-            specCol.Children.Add(_spec);
-            var w = new Grid { ColumnDefinitions = new ColumnDefinitions("58,*,94") };
-            Add(w, _labels, 0, 0); Add(w, _water, 0, 1); Add(w, specCol, 0, 2);
-            Add(g, Ui.Card(w, new Thickness(0, 8, 8, 8)), 0, 0);
+            ToolTip.SetTip(_water, "Klick auf ein Signal rastet Mark (bernstein) und Space (cyan) darauf ein");
+            var w = _water;
+            Add(g, Ui.Card(w, new Thickness(8)), 0, 0);
 
             var tuneInfo = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
             DockPanel.SetDock(_tuneHz, Dock.Right);
@@ -340,18 +323,6 @@ namespace Rtty.App
             t.Children.Add(_tune);
             Add(g, Ui.Card(t, new Thickness(12)), 0, 2);
             return g;
-        }
-
-        private void PlaceLabels()
-        {
-            double h = _water.WaterH;
-            double Y(double hz) => _water.Y(hz);
-            _lblSpace.Text = $"Space\n{_s.Space:0}"; _lblMark.Text = $"Mark\n{_s.Mark:0}";
-            _lblSpace.Width = _lblMark.Width = 50;
-            Canvas.SetTop(_lblSpace, Y(_s.Space) - 16); Canvas.SetTop(_lblMark, Y(_s.Mark) - 16);
-            Canvas.SetLeft(_lblSpace, 0); Canvas.SetLeft(_lblMark, 0);
-            var bits = _labels.Children[2];
-            Canvas.SetTop(bits, h + 22);
         }
 
         private Control BuildBottom()
@@ -478,23 +449,22 @@ namespace Rtty.App
             var es = _st.Status;
             _water.Now = es.Time;
             _water.Mark = _s.Mark; _water.Space = _s.Space; _water.Baud = _s.Baud;
-            _spec.Mark = _s.Mark; _spec.Space = _s.Space;
+            _water.BinHz = _st.Waterfall.BinHz;
+            _water.DialHz = _st.Rig.FreqA; _water.Lsb = _st.Rig.ModeCode == '\0' || Rtty.Rig.YaesuCat.IsLowerSideband(_st.Rig.ModeCode);
             var cols = _st.Waterfall.Take();
             if (cols.Count > 0)
             {
                 _water.AddColumns(cols);
                 var last = cols[^1].db;
-                _spec.Set(last, _st.Waterfall.BinHz, _water.LoHz, _water.HiHz);
                 // Abstimmkreuz: Pegel an Mark und Space über dem Rauschen
                 double Lvl(double hz)
                 {
                     int k = (int)Math.Round(hz / _st.Waterfall.BinHz);
                     double v = Math.Max(last[Math.Clamp(k, 0, last.Length - 1)], last[Math.Clamp(k + 1, 0, last.Length - 1)]);
-                    var band = last.Skip((int)(_water.LoHz / _st.Waterfall.BinHz)).Take(30).OrderBy(x => x).ToArray();
+                    var band = last.Skip((int)(300 / _st.Waterfall.BinHz)).Take((int)(2400 / _st.Waterfall.BinHz)).OrderBy(x => x).ToArray();
                     double floor = band.Length > 0 ? band[band.Length / 3] : v - 30;
                     return Math.Clamp((v - floor) / 30.0, 0, 1);
                 }
-                foreach (var c in cols.TakeLast(4)) { }
                 _tune.Push(Lvl(_s.Mark), Lvl(_s.Space));
             }
             _water.InvalidateVisual();
@@ -714,7 +684,6 @@ namespace Rtty.App
             Ui.Toggle(_bAfc, _s.Afc); Ui.Toggle(_bRev, _s.Reverse); Ui.Toggle(_bUos, _s.UnshiftOnSpace); Ui.Toggle(_bKi, _s.DeepDecoder);
             _info["BAUD"].Text = _s.Baud.ToString("0.##", Rtty.Lang.De);
             _info["SHIFT"].Text = $"{_s.Shift:0}"; _infoUnit["SHIFT"].Text = "Hz";
-            PlaceLabels();
         }
 
         private void SaveAndApply()

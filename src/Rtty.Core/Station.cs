@@ -135,6 +135,9 @@ namespace Rtty
         private void StartAudio()
         {
             AudioError = "";
+            // Test ohne Funkgerät: RTTY_WAV=datei.wav spielt einen Mitschnitt (11025 Hz mono) in Echtzeit ein
+            string? wav = Environment.GetEnvironmentVariable("RTTY_WAV");
+            if (!string.IsNullOrEmpty(wav) && System.IO.File.Exists(wav)) { PlayFile(wav); return; }
             try
             {
                 _in = new AudioInput(_s.AudioIn, AudioRate);
@@ -151,8 +154,38 @@ namespace Rtty
             catch (Exception ex) { AudioError = ex.Message; Write(ex.Message); }
         }
 
+        private CancellationTokenSource? _play;
+
+        private void PlayFile(string path)
+        {
+            var (x, rate) = WavFile.ReadMono(path);
+            Write($"Wiedergabe: {System.IO.Path.GetFileName(path)} ({x.Length / (double)rate:0} s)");
+            var cts = _play = new CancellationTokenSource();
+            new Thread(() =>
+            {
+                const int B = 512;
+                var buf = new float[B];
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                long done = 0;
+                while (!cts.IsCancellationRequested)
+                {
+                    for (int i = 0; i + B <= x.Length && !cts.IsCancellationRequested; i += B)
+                    {
+                        Array.Copy(x, i, buf, 0, B);
+                        var e = _engine;
+                        if (e != null) e.Push(buf, B);
+                        Waterfall.Push(buf, B);
+                        done += B;
+                        int wait = (int)(done * 1000 / rate - sw.ElapsedMilliseconds);
+                        if (wait > 0) Thread.Sleep(wait);
+                    }
+                }
+            }) { IsBackground = true, Name = "wav" }.Start();
+        }
+
         private void StopAudio()
         {
+            _play?.Cancel(); _play = null;
             try { _in?.Dispose(); } catch { }
             try { _out?.Dispose(); } catch { }
             _in = null; _out = null;

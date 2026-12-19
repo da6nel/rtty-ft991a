@@ -7,12 +7,12 @@ using System.Collections.Generic;
 namespace Rtty.Dsp
 {
     /// <summary>
-    /// Spalten für den Wasserfall aus dem 11.025-Hz-Audio: FFT über 512 Werte (21,5 Hz je Bin, Hann-Fenster), alle 128
-    /// Werte eine Spalte (11,6 ms – ein Bit bei 45,45 Bd sind 22 ms). Werte in dB.
+    /// Zeilen für den Wasserfall aus dem 11.025-Hz-Audio: FFT über 2048 Werte (5,4 Hz je Bin, Hann-Fenster), alle 512
+    /// Werte eine Zeile (46 ms). Werte in dB. Die Bits zeigt die Leiste unter dem Wasserfall, nicht die FFT.
     /// </summary>
     public sealed class WaterfallFeed
     {
-        public const int N = 512, Hop = 128;
+        public const int N = 2048, Hop = 512;
         private readonly int _rate;
         private readonly float[] _buf = new float[N];
         private readonly float[] _win = new float[N];
