@@ -92,7 +92,7 @@ namespace Rtty.App
                 };
             }
             var plus = Key("F9", "Log QSO +", Color.FromRgb(0x23, 0x86, 0x36), Color.FromRgb(0x2E, 0xA0, 0x43), Colors.White, Color.FromRgb(0x1A, 0x6A, 0x2F));
-            var del = Key("F10", "Log QSO DEL", Color.FromRgb(0x3D, 0x2A, 0x14), Color.FromRgb(0xD2, 0x99, 0x22), Color.FromRgb(0xF0, 0xC3, 0x5A), Color.FromRgb(0x5A, 0x3D, 0x14));
+            var del = Key("F10", "Verwerfen", Color.FromRgb(0x3D, 0x2A, 0x14), Color.FromRgb(0xD2, 0x99, 0x22), Color.FromRgb(0xF0, 0xC3, 0x5A), Color.FromRgb(0x5A, 0x3D, 0x14));
             plus.Click += (_, _) => ContestLogNext();
             del.Click += (_, _) => ContestDiscard();
             ToolTip.SetTip(plus, "F9: QSO ins Contest-Logbuch, Nummer zählt weiter, Felder werden fürs nächste QSO geleert");
@@ -297,7 +297,7 @@ namespace Rtty.App
             LogContest(c);
         }
 
-        /// <summary>F10 · Log QSO DEL: nichts loggen, Felder leeren, die Nummer bleibt.</summary>
+        /// <summary>F10 · Verwerfen: nichts loggen, Felder leeren, die Nummer bleibt.</summary>
         private void ContestDiscard()
         {
             if (!_s.ContestMode) return;
