@@ -375,11 +375,22 @@ namespace Rtty.App
         private void UpdateSpots()
         {
             long dial = _st.Rig.FreqA;
-            if (_cluster == null || dial <= 0) { if (_water.Spots.Count > 0) _water.Spots = new(); return; }
+            if (_cluster == null) { _water.SpotInfo = ""; if (_water.Spots.Count > 0) _water.Spots = new(); return; }
+            string st = _cluster.Status;
+            bool up = st.StartsWith("verbunden", StringComparison.Ordinal);
+            if (dial <= 0) { _water.SpotInfo = "◆ Cluster: " + (up ? "keine Frequenz vom Funkgerät" : st); if (_water.Spots.Count > 0) _water.Spots = new(); return; }
             bool lsb = _water.Lsb;
             long lo = lsb ? dial - 3300 : dial + 100, hi = lsb ? dial - 100 : dial + 3300;
             _water.Spots = _cluster.Spots(lo, hi).Select(sp => ((double)(lsb ? dial - sp.FrequencyHz : sp.FrequencyHz - dial), sp.Call)).ToList();
-            string st = _cluster.Status;
+            if (!up) _water.SpotInfo = "◆ Cluster: " + (st.Length > 0 ? st : "startet …");
+            else
+            {
+                var near = _cluster.Spots(dial - 100_000, dial + 100_000);
+                var all = _cluster.Spots(0, long.MaxValue);
+                string next = near.Count == 0 ? "" : " · nächster: " + string.Join(", ", near.OrderBy(sp => Math.Abs(sp.FrequencyHz - dial)).Take(2)
+                    .Select(sp => sp.Call + " " + (sp.FrequencyHz / 1000.0).ToString("0.0", Lang.De)));
+                _water.SpotInfo = $"◆ Cluster verbunden · {_water.Spots.Count} im Bild · {near.Count} in ±100 kHz · {all.Count} gesamt{next}";
+            }
             ToolTip.SetTip(_bCluster, "DX-Cluster an/aus: Spots hellblau ◆ im Wasserfall, Klick darauf stimmt ab. " + (st.Length > 0 ? st : "") + " · Adresse: ⚙ › Logbuch");
         }
 

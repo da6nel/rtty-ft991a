@@ -68,6 +68,8 @@ namespace Rtty.App.Controls
 
         /// <summary>DX-Cluster-Spots als (Tonfrequenz in Hz, Rufzeichen): hellblau ◆ oben im Wasserfall, Klick stimmt darauf ab.</summary>
         public List<(double Hz, string Call)> Spots { get; set; } = new();
+        /// <summary>Kurzer Cluster-Zustand unten rechts im Wasserfall (leer = nichts zeigen).</summary>
+        public string SpotInfo { get; set; } = "";
         private readonly List<(Rect R, double Hz)> _spotRects = new();
         private static readonly Color ClusterColor = Color.FromRgb(90, 210, 255);
 
@@ -298,6 +300,13 @@ namespace Rtty.App.Controls
         private void DrawSpots(DrawingContext ctx, double w)
         {
             _spotRects.Clear();
+            if (SpotInfo.Length > 0)
+            {
+                var it = Text(SpotInfo, 10, ClusterColor, false);
+                double iy = WaterTop + WaterH - it.Height - 4, ix = w - it.Width - 6;
+                ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)), new Rect(ix - 4, iy - 1, it.Width + 8, it.Height + 2), 3);
+                ctx.DrawText(it, new Point(ix, iy));
+            }
             if (Spots.Count == 0) return;
             var brush = new SolidColorBrush(ClusterColor);
             var shade = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0));
