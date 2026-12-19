@@ -1,0 +1,26 @@
+name: Testversionen aufräumen (einmalig)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup.yml'
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Alle Releases und Tags mit -test löschen (Vollversionen bleiben)
+        run: |
+          gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.tag_name | endswith("-test")) | .tag_name' |
+          while read -r tag; do
+            gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag && echo "gelöscht: $tag"
+          done
+          gh api "repos/$REPO/tags?per_page=100" --jq '.[].name' | grep -- '-test$' | while read -r tag; do
+            gh api -X DELETE "repos/$REPO/git/refs/tags/$tag" && echo "Tag gelöscht: $tag"
+          done || true
+          echo "Übrig:"; gh api "repos/$REPO/releases?per_page=100" --jq '.[].tag_name'

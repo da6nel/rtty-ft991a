@@ -2,6 +2,8 @@ name: Bauen und testen
 
 on:
   push:
+    paths-ignore:
+      - '.github/workflows/cleanup.yml'
   pull_request:
 
 jobs:
