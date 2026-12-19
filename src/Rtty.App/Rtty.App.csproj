@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>RTTY-FT991A</AssemblyName>
+    <RootNamespace>Rtty.App</RootNamespace>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\packaging\icon.ico</ApplicationIcon>
+    <TieredPGO>true</TieredPGO>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <!-- Testversion: ein Ordner mit allem (dotnet publish -c Release -r win-x64), als zip verteilt -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Schrift DA6NEL Mono (© 2026 Daniel Gappel) für Frequenz, Messwerte und dekodierten Text -->
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <EmbeddedResource Include="..\..\packaging\icon.png" LogicalName="Rtty.icon.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Rtty.Core\Rtty.Core.csproj" />
+  </ItemGroup>
+</Project>

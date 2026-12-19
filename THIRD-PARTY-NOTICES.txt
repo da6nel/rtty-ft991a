@@ -1,0 +1,31 @@
+RTTY · FT-991A Edition · DA6NEL
+Copyright (C) 2026 DA6NEL. Lizenz: GNU General Public License v3.0 oder später (LICENSE).
+
+Dieses Programm enthält oder nutzt:
+
+IonoTTY (RTTY-Decoder A/B/C, AFSK-Modulator, Spektrum)
+  https://github.com/ok2zaw/IonoTTY — Copyright OK2ZAW — GPL-3.0
+  Quelltext in native/ionotty (Stand 0a80f6022a605076b1dbd90ece21545e4ed4b9ea),
+  geändert: deep.c/deep.h (Zeitstempel je Zeichen für die Abstimmung).
+
+IonoSpotter (Teile des Decoderkerns in IonoTTY)
+  Copyright OK1HRA — GPL-3.0
+
+DeepRTTY (neuronales Netz und Gewichte, native/ionotty/third_party/drtty)
+  Copyright e04 — MIT-Lizenz (siehe native/ionotty/third_party/drtty)
+
+CWKey FT-991A Edition 0.9.9 (CAT FT-991A, rigctld, Bandplan, Lizenzwächter, ADIF, Audio, Resampler)
+  https://github.com/da6nel/cwkey-ft991a — IZ0JNY, IC8TEM, DA6NEL — GPL-3.0
+
+Avalonia UI 11 — MIT-Lizenz — https://avaloniaui.net
+SkiaSharp, HarfBuzzSharp — MIT-Lizenz
+PortAudio — MIT-artige Lizenz — http://www.portaudio.com
+PortAudioSharp2 (k2-fsa) — Apache-2.0
+System.IO.Ports, .NET Runtime — MIT-Lizenz (Microsoft)
+Inter (Schrift) — SIL Open Font License 1.1
+
+cty.dat (DXCC-Präfixe) — Jim Reisert AD1C, https://www.country-files.com
+
+DA6NEL Mono (Schrift) — Copyright (C) 2026 Daniel Gappel
+
+Hamlib: nur das rigctld-Netzwerkprotokoll wird genutzt, kein Hamlib-Code ist enthalten.

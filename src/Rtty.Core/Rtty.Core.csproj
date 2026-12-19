@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Rtty</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rtty.Tests" />
+    <!-- FT-991A: CAT über die virtuellen COM-Schnittstellen, Audio mit PortAudio (wie CWKey FT-991A Edition) -->
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+    <PackageReference Include="PortAudioSharp2" Version="1.0.*" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- DXCC-Präfixe (cty.dat von AD1C) zum Prüfen der Rufzeichen -->
+    <EmbeddedResource Include="..\..\data\cty.dat" LogicalName="Cty.cty.dat" />
+  </ItemGroup>
+  <!-- native Engine neben das Programm legen -->
+  <ItemGroup>
+    <None Include="$(RttyEngDir)/rttyeng.dll" Condition="Exists('$(RttyEngDir)/rttyeng.dll')" CopyToOutputDirectory="PreserveNewest" Link="rttyeng.dll" />
+    <None Include="$(RttyEngDir)/librttyeng.so" Condition="Exists('$(RttyEngDir)/librttyeng.so')" CopyToOutputDirectory="PreserveNewest" Link="librttyeng.so" />
+  </ItemGroup>
+</Project>

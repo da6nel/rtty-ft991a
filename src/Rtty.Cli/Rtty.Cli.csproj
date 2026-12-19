@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>rtty-cli</AssemblyName>
+    <RootNamespace>Rtty.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Rtty.Core\Rtty.Core.csproj" />
+  </ItemGroup>
+</Project>

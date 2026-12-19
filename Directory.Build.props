@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>0.1.0</Version>
+    <Product>RTTY · FT-991A Edition · DA6NEL</Product>
+    <Authors>DA6NEL</Authors>
+    <Copyright>Copyright (C) 2026 DA6NEL; Decoder: IonoTTY (OK2ZAW), IonoSpotter (OK1HRA), DeepRTTY (e04); CAT aus CWKey FT-991A Edition (IZ0JNY, IC8TEM, DA6NEL)</Copyright>
+    <!-- die native Engine (native/): unter Linux für Tests, für Windows per MinGW -->
+    <RttyEngDir Condition="'$(RttyEngDir)' == ''">$(MSBuildThisFileDirectory)native/build</RttyEngDir>
+  </PropertyGroup>
+</Project>
