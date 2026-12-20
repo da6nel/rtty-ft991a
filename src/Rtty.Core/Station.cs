@@ -183,6 +183,13 @@ namespace Rtty
             }) { IsBackground = true, Name = "wav" }.Start();
         }
 
+        /// <summary>„Trennen“: Funkgerät trennen und Audio anhalten, damit auch Wasserfall und Decoder stehen bleiben.</summary>
+        public void Disconnect()
+        {
+            StopAudio();
+            try { Rig.Dispose(); } catch { }
+        }
+
         private void StopAudio()
         {
             _play?.Cancel(); _play = null;

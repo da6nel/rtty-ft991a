@@ -907,7 +907,7 @@ namespace Rtty.App
 
         private void ToggleConnect()
         {
-            if (_st.Rig.Connected) { _st.Rig.Dispose(); UpdateRig(); }
+            if (_st.Rig.Connected) { _st.Disconnect(); UpdateRig(); }
             else { _st.Start(_s); _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig); }
         }
 
