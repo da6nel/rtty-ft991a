@@ -1,9 +1,10 @@
 # RTTY · FT-991A Edition · DA6NEL
 
-**Version 1.0.0 · Windows 10/11 · ohne Installation**
+**Version 1.1.0 · Windows 10/11 · ohne Installation**
 
 RTTY-Programm für den **Yaesu FT-991A**: drei Decoder mit Abstimmung pro Zeichen, AFSK in DATA-LSB, CAT-Steuerung,
-Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload und DX-Cluster-Spots im Wasserfall.
+Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload, DX-Cluster-Spots im Wasserfall,
+Frequenzanzeige und S-Meter im Bernstein-Stil und Stationsdaten der Gegenstation von QRZ.com.
 
 > **Original:** [IonoTTY](https://github.com/ok2zaw/IonoTTY) von **OK2ZAW** (GPL-3.0).
 > **Bearbeitet und erweitert von DA6NEL** (Daniel Gappel). Einzelheiten unter [Herkunft und Bearbeitung](#herkunft-und-bearbeitung).
@@ -33,6 +34,14 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
   Ein Klick auf das Rufzeichen stimmt ab. Unten rechts im Wasserfall steht der Zustand der Verbindung.
 * **RTTY-Bandplan** (IARU Region 1): die Bandkachel zeigt, ob man im RTTY-Bereich ist.
 
+**Anzeige** (neu in 1.1, wie CWKey FT-991A Edition 0.9.10, einstellbar unter **⚙ › Anzeige**)
+* **Frequenzanzeige** wahlweise wie bisher, als **Bernstein-LCD** (voreingestellt), **Bernstein-VFD** (glühend) oder
+  **Hell-LCD**. Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), das Mausrad neben den Ziffern stimmt
+  in diesem Schritt ab, über einer Ziffer in genau dieser Stelle. Rechtsklick rundet ab dort (3.591.270 → 3.591.000).
+* **S-Meter** neben der Frequenz, oben und unten bündig mit dem Frequenzfeld: **Zeiger** (hinterleuchtetes
+  Bernstein-Instrument, voreingestellt), **LCD-Segmente**, **Nacht-Glas** oder aus. Empfang: S-Stufe vom FT-991A (SM0).
+  Senden: Leistung, SWR und ALC (RM5, RM6, RM4).
+
 **Senden**
 * AFSK in **DATA-LSB** (Mark 2125 Hz, Space 2295 Hz), PTT über CAT, Sende-Zeitlimit, Lizenzwächter (Klasse A/E/N).
 * **Makros F1–F8 in drei Ebenen**: 1 Standard, 2 Ragchew, 3 Contest. Bearbeiten über den Stift in der Taste oder
@@ -42,6 +51,10 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
 **QSO und Log**
 * **QSO-Assistent**: Rufzeichen anklicken übernimmt es. RST, Name, QTH und Contest-Austausch werden aus dem Text
   erkannt und automatisch eingetragen (grüner Rand). Das ✕ im Rufzeichenfeld leert Rufzeichen und Assistent.
+* **Stationsdaten der Gegenstation** (neu in 1.1, wie CWKey): Name, QTH und Locator von **QRZ.com** (XML-Abo nötig,
+  Benutzername und Passwort unter ⚙ › Logbuch, „Prüfen“ testet die Anmeldung), Entfernung und Richtung vom eigenen
+  Locator, Präfix und Kontinent, „Neu auf 80 m“, „Erstes QSO“ bzw. „Schon gearbeitet“ und **Letzte QSOs** (Klick
+  übernimmt das Rufzeichen). Ohne QRZ zeigt der Assistent Land und Entfernung zur Landesmitte.
 * **Logbuch-Fenster** mit Suche und Filter, ADIF-Export (fester Export-Pfad oder „Speichern unter …“),
   Upload zu **QRZ.com** und **HRDLog**.
 * **Contest** (Ebene 3): Contest-Leiste mit Austausch und laufender Nummer, **F9** loggt und zählt weiter,
@@ -50,6 +63,7 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
 
 **Sonstiges**
 * CAT direkt über COM oder Hamlib `rigctld`, Rig-Leiste (Filter, NB, DNR, Notch, ATT, IPO, Leistung, TUNE).
+  **Trennen** gibt den COM-Port frei und hält Audio, Wasserfall und Decoder an, **Verbinden** startet alles wieder.
 * **Aufnahme** (● Rec): Empfang als WAV in `%APPDATA%\RTTY-FT991A\Aufnahmen`.
 * **Einstellungen sichern/laden** als JSON-Datei (Einstellungsfenster unten links).
 * **Info-Fenster**: Klick auf das Schild „RTTY · FT-991A Edition · DA6NEL“ oben rechts.
@@ -79,7 +93,10 @@ Belegt CWKey oder ein anderes Programm den COM-Port schon, „Hamlib rigctld“ 
 |---|---|
 | Klick in den Wasserfall | Mark auf das Signal (Space 170 Hz darüber) |
 | Mausrad im Wasserfall / Ziehen | Zoom / verschieben, Doppelklick zentriert |
-| Mausrad auf der Frequenz | ±10 Hz, mit Umschalt ±100 Hz |
+| Klick auf eine Ziffer der Frequenz | Abstimmschritt dorthin (Bernstein-Stile) |
+| Mausrad über einer Ziffer / daneben | in dieser Stelle / im gewählten Schritt abstimmen |
+| Rechtsklick auf eine Ziffer | ab dieser Stelle runden |
+| Mausrad auf der Frequenz (wie bisher) | ±10 Hz, mit Umschalt ±100 Hz |
 | Text eingeben + Enter | senden |
 | F1–F8 | Makros der aktuellen Ebene |
 | Umschalt + F1 | CQ-Automatik an/aus |
@@ -94,6 +111,9 @@ Belegt CWKey oder ein anderes Programm den COM-Port schon, „Hamlib rigctld“ 
 Das Fenster passt sich an. Auf kleinen Bildschirmen oder mit Windows-Skalierung (z. B. 1920×1000 bei 125 %) werden
 einzelne Bereiche verkleinert oder ausgeblendet, damit der dekodierte Text lesbar bleibt:
 
+* **S-Meter:** bleibt so hoch wie das Frequenzfeld und wird bei wenig Platz schmaler (z. B. 1920 Punkte bei 130 %
+  Skalierung). Erst unter etwa 1430 Punkten Fensterbreite blendet es sich aus, damit Verbinden, Logbuch und ⚙ oben
+  rechts erreichbar bleiben.
 * **Wasserfall:** ohne gespeicherte Höhe nimmt er knapp die Hälfte der Höhe (140–300 Punkte). Die Trennlinie unter dem
   Wasserfall lässt sich ziehen, die Höhe wird gespeichert.
 * **Vergleich (KI/ML/ATC):** wird ausgeblendet, wenn die Decoder-Kachel niedriger als etwa 190 Punkte ist. Der Knopf
@@ -106,6 +126,8 @@ einzelne Bereiche verkleinert oder ausgeblendet, damit der dekodierte Text lesba
 
 ![Einstellungen](docs/bilder/einstellungen.png)
 
+![Einstellungen › Anzeige](docs/bilder/anzeige.png)
+
 ## Herkunft und Bearbeitung
 
 ![Info-Fenster](docs/bilder/info.png)
@@ -116,12 +138,12 @@ Dieses Programm ist eine **bearbeitete Fassung** freier Software:
   <https://github.com/ok2zaw/IonoTTY>. Quelltext in `native/ionotty` (Stand `0a80f60`).
 * **IonoSpotter** von **OK1HRA**: Teile des Decoderkerns in IonoTTY. GPL-3.0.
 * **DeepRTTY** von **e04**: neuronales Netz und Gewichte. MIT-Lizenz.
-* **CWKey FT-991A Edition 0.9.9** (IZ0JNY, IC8TEM, DA6NEL): CAT FT-991A, rigctld, Lizenzwächter, Makros, Contest,
-  Logbuch, Design. GPL-3.0. <https://github.com/da6nel/cwkey-ft991a>
+* **CWKey FT-991A Edition 0.9.9/0.9.10** (IZ0JNY, IC8TEM, DA6NEL): CAT FT-991A, rigctld, Lizenzwächter, Makros, Contest,
+  Logbuch, Design, Frequenzanzeige und S-Meter im Bernstein-Stil, QRZ.com-Abfrage. GPL-3.0. <https://github.com/da6nel/cwkey-ft991a>
 
 **Bearbeitet von DA6NEL (2026).** Neu bzw. geändert: Abstimmung der drei Decoder pro Zeichen, Kontextkorrektur,
 Oberfläche in C#/Avalonia, Wasserfall mit Baudot-Bits, QSO-Assistent mit Auto-Ausfüllen, DX-Cluster, Bandplan,
-Einstellungen sichern/laden. In IonoTTY geändert: `native/ionotty/core/deep.c` und `deep.h` (Zeitstempel je Zeichen
+Einstellungen sichern/laden, Frequenzanzeige und S-Meter (Bernstein), Stationsdaten im QSO-Assistenten. In IonoTTY geändert: `native/ionotty/core/deep.c` und `deep.h` (Zeitstempel je Zeichen
 für die Abstimmung). Geänderte Dateien tragen den Vermerk **DA6NEL**. Wer dieses Programm weiter verändert, muss nach
 der GPL-3.0 die eigenen Änderungen kenntlich machen und die Hinweise auf das Original und auf DA6NEL erhalten.
 

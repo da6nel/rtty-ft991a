@@ -88,7 +88,7 @@ namespace Rtty.App
             string? dist = ent != null && (ent.Lat != 0 || ent.Lon != 0) ? Dist(ent.Lat, ent.Lon, approx: true) : null;
             SetDetails(null, ent?.Name, null, dist);
             _details.IsVisible = true;
-            if (!_s.QrzLookupOn) { QrzStatus("QRZ.com: Nachschlagen aus (⚙ › Logbuch)", false); return; }
+            if (!_s.QrzLookupOn) { _qrzStatus.IsVisible = false; return; }   // bewusst ausgeschaltet: kein Hinweis
             if (!_qrzXml.HasLogin) { QrzStatus("QRZ.com: Benutzername und Passwort fehlen (⚙ › Logbuch)", false); return; }
             QrzStatus("QRZ.com: wird abgefragt …", true);
             var info = await _qrzXml.LookupAsync(call);
