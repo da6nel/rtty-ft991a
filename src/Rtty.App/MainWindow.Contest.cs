@@ -281,6 +281,7 @@ namespace Rtty.App
                     StationCall = _s.MyCall, SerialSent = _s.ExchNr ? nr.ToString(CultureInfo.InvariantCulture) : "", Comment = $"{_s.ContestId} {sent} / {rcvd}".Trim(),
                 };
                 MainLog.Add(q);
+                UpdateRecentLink(); _assistCall = "";
                 _ = UploadQsoAsync(q);
                 _logbook?.Reload();
             }

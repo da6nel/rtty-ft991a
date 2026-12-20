@@ -35,6 +35,8 @@ namespace Rtty.App
         private readonly TextBox _clHost, _clPort;
         private readonly NumericUpDown _cqPause, _cqMax, _cqMin;
         private readonly ComboBox _freqLook, _meterLook;
+        private readonly CheckBox _qrzLookup;
+        private readonly TextBox _qrzUser, _qrzPass;
         private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
         public SettingsWindow(AppSettings s, string? tab = null)
@@ -179,6 +181,18 @@ namespace Rtty.App
             };
             _qrzOn = Check("QSOs zu QRZ.com hochladen", s.QrzOn);
             _qrzKey = Ui.Input(s.QrzApiKey, "API-Schlüssel des QRZ-Logbuchs", 13); _qrzKey.Width = 380; _qrzKey.PasswordChar = '•';
+            _qrzLookup = Check("Gegenstation bei QRZ.com nachschlagen (Name, QTH, Locator im QSO-Assistenten)", s.QrzLookupOn);
+            _qrzUser = Ui.Input(s.QrzUser, "leer = eigenes Rufzeichen", 13); _qrzUser.Width = 240;
+            _qrzPass = Ui.Input(s.QrzPassword, "Passwort von QRZ.com", 13); _qrzPass.Width = 240; _qrzPass.PasswordChar = '•';
+            var qrzCheck = Ui.Btn("Prüfen");
+            var qrzCheckMsg = Hint("");
+            qrzCheck.Click += async (_, _) =>
+            {
+                string u = (_qrzUser.Text ?? "").Trim(); if (u.Length == 0) u = (_myCall.Text ?? "").Trim();
+                qrzCheckMsg.Text = "prüfe …"; qrzCheckMsg.Foreground = Ui.B(Ui.Faint);
+                var (ok, msg) = await QrzXml.CheckLoginAsync(u, _qrzPass.Text ?? "");
+                qrzCheckMsg.Text = (ok ? "✓ " : "✗ ") + msg; qrzCheckMsg.Foreground = Ui.B(ok ? Ui.Ok : Ui.Bad);
+            };
             _hrdOn = Check("QSOs zu HRDLog.net hochladen", s.HrdLogOn);
             _hrdCall = Ui.Input(s.HrdLogCall, "leer = eigenes Rufzeichen", 13); _hrdCall.Width = 380;
             _hrdCode = Ui.Input(s.HrdLogCode, "Upload-Code von HRDLog.net", 13); _hrdCode.Width = 380; _hrdCode.PasswordChar = '•';
@@ -191,6 +205,8 @@ namespace Rtty.App
                 ("", Hint("Leer lassen für die Standard-Datei. Eine vorhandene ADIF-Datei (z. B. aus CWKey) kann hier gewählt werden; neue QSOs werden angehängt.")),
                 ("Export-Pfad", Line(_exportDir, dirPick)),
                 ("", Hint("Mit Export-Pfad speichert „Exportieren“ im Logbuch-Fenster direkt dort (Dateiname Rufzeichen_Datum). „Speichern unter …“ wählt Ort und Name immer frei.")),
+                ("", _qrzLookup), ("QRZ-Benutzername", _qrzUser), ("QRZ-Passwort", Line(_qrzPass, qrzCheck)), ("", qrzCheckMsg),
+                ("", Hint("Wie in CWKey: Name, QTH und Locator gibt es nur mit einem QRZ-Abo ab Stufe „XML“. Ohne Abo zeigt der Assistent Land, Präfix und die Entfernung zur Landesmitte.")),
                 ("", _qrzOn), ("QRZ API-Schlüssel", _qrzKey),
                 ("", _hrdOn), ("HRDLog Rufzeichen", _hrdCall), ("HRDLog Upload-Code", _hrdCode),
                 ("", _clOn), ("Cluster-Adresse", _clHost), ("Cluster-Port", _clPort),
@@ -281,6 +297,9 @@ namespace Rtty.App
             s.RigctldPort = int.TryParse(_rigPort.Text, out int rp) ? rp : 4532;
             s.AutoDataLsb = _autoData.IsChecked == true;
             s.FreqLook = Math.Max(0, _freqLook.SelectedIndex);
+            s.QrzLookupOn = _qrzLookup.IsChecked == true;
+            s.QrzUser = (_qrzUser.Text ?? "").Trim();
+            s.QrzPassword = _qrzPass.Text ?? "";
             s.MeterLook = Math.Max(0, _meterLook.SelectedIndex);
             s.AudioIn = _audioIn.SelectedItem as string ?? s.AudioIn;
             s.AudioOut = _audioOut.SelectedItem as string ?? s.AudioOut;

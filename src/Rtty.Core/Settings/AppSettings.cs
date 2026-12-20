@@ -128,6 +128,10 @@ namespace Rtty.Settings
         public string AdifExportFolder { get; set; } = "";
         public bool QrzOn { get; set; }
         public string QrzApiKey { get; set; } = "";
+        /// <summary>QRZ.com XML-Abfrage der Gegenstation (Name, QTH, Locator) im QSO-Assistenten, wie CWKey.</summary>
+        public bool QrzLookupOn { get; set; } = true;
+        public string QrzUser { get; set; } = "";
+        public string QrzPassword { get; set; } = "";
         public bool HrdLogOn { get; set; }
         public string HrdLogCall { get; set; } = "";
         public string HrdLogCode { get; set; } = "";
@@ -202,14 +206,41 @@ namespace Rtty.Settings
             Converters = { new JsonStringEnumConverter() },
         };
 
+        /// <summary>Was beim Laden schiefging (leer = alles gut); kommt ins rtty-log.txt.</summary>
+        [JsonIgnore] public static string LoadInfo { get; private set; } = "";
+        /// <summary>Zeitstempel der Datei, wie dieses Programm sie zuletzt gelesen oder geschrieben hat.</summary>
+        private static DateTime _stamp;
+
         public static AppSettings Load()
         {
             try
             {
-                if (File.Exists(FilePath)) return FromJson(File.ReadAllText(FilePath));
+                if (File.Exists(FilePath))
+                {
+                    var s = FromJson(File.ReadAllText(FilePath));
+                    _stamp = File.GetLastWriteTimeUtc(FilePath);
+                    LoadInfo = $"Einstellungen geladen ({FilePath}): Frequenzanzeige {s.FreqLook}, S-Meter {s.MeterLook}";
+                    return s;
+                }
+                LoadInfo = "Einstellungen: keine Datei, Werkseinstellungen";
             }
-            catch { }
+            catch (Exception ex)
+            {
+                // unlesbare Datei nicht still überschreiben: zur Fehlersuche daneben aufheben
+                LoadInfo = "Einstellungen NICHT lesbar, Werkseinstellungen: " + ex.Message;
+                try { File.Copy(FilePath, FilePath + ".fehler", true); } catch { }
+            }
             return new AppSettings();
+        }
+
+        /// <summary>
+        /// Hat ein anderes Programmfenster (z. B. eine zweite, ältere Version) die Datei seit dem letzten Lesen/Schreiben
+        /// geändert? Dann darf das Schließen sie nicht mit alten Werten überschreiben.
+        /// </summary>
+        public static bool ChangedElsewhere()
+        {
+            try { return _stamp != default && File.Exists(FilePath) && File.GetLastWriteTimeUtc(FilePath) != _stamp; }
+            catch { return false; }
         }
 
         /// <summary>Liest Einstellungen aus JSON (Datei oder Sicherung). Wirft bei ungültigem Inhalt.</summary>
@@ -231,6 +262,7 @@ namespace Rtty.Settings
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, ToJson());
             File.Move(tmp, FilePath, true);
+            try { _stamp = File.GetLastWriteTimeUtc(FilePath); } catch { }
         }
 
         public AppSettings Clone() => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, Json), Json)!;

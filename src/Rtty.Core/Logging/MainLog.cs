@@ -25,6 +25,31 @@ namespace Rtty.Logging
             Adif.AppendToFile(Adif.Record(q), FilePath);
         }
 
+        private static (string path, DateTime stamp, List<LogEntry> list)? _cache;
+
+        /// <summary>Alle Einträge (zwischengespeichert, neu gelesen wenn sich die Datei ändert); älteste zuerst.</summary>
+        public static List<LogEntry> Entries()
+        {
+            try
+            {
+                string p = FilePath;
+                if (!File.Exists(p)) return new();
+                var st = File.GetLastWriteTimeUtc(p);
+                if (_cache is { } c && c.path == p && c.stamp == st) return c.list;
+                var list = LogBook.Load(p).Entries;
+                _cache = (p, st, list);
+                return list;
+            }
+            catch { return new(); }
+        }
+
+        /// <summary>Frühere QSOs mit diesem Rufzeichen (für „Schon gearbeitet“, „Neu auf 80 m“).</summary>
+        public static List<LogEntry> Worked(string call)
+        {
+            call = (call ?? "").Trim().ToUpperInvariant();
+            return Entries().FindAll(e => e.Call == call);
+        }
+
         /// <summary>Alle Rufzeichen im Logbuch (für die Kontextkorrektur und „schon gearbeitet“).</summary>
         public static HashSet<string> Calls()
         {

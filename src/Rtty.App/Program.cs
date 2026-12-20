@@ -55,7 +55,11 @@ namespace Rtty.App
                 e.Handled = true;
             };
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d)
-                d.MainWindow = new MainWindow(Settings.AppSettings.Load());
+            {
+                var st = Settings.AppSettings.Load();
+                Program.LogToFile(Settings.AppSettings.LoadInfo);
+                d.MainWindow = new MainWindow(st);
+            }
             base.OnFrameworkInitializationCompleted();
         }
     }

@@ -127,7 +127,15 @@ namespace Rtty.App
                 UpdateRig();
                 _input.Focus();
             };
-            Closing += (_, _) => { _timer.Stop(); try { _s.Save(); } catch { } _cluster?.Dispose(); _st.Dispose(); };
+            Closing += (_, _) =>
+            {
+                _timer.Stop();
+                // Läuft noch ein zweites Fenster (z. B. eine ältere Version) und hat die Einstellungen gespeichert, nicht mit
+                // den Werten dieses Fensters überschreiben (sonst gingen die zuletzt gewählten Einstellungen verloren)
+                if (AppSettings.ChangedElsewhere()) Program.LogToFile("Einstellungen beim Schließen nicht gespeichert: inzwischen von einem anderen Fenster geändert");
+                else try { _s.Save(); } catch (Exception ex) { Program.LogToFile("Einstellungen speichern: " + ex.Message); }
+                _cluster?.Dispose(); _st.Dispose();
+            };
             KeyDown += OnKey;
         }
 
@@ -518,7 +526,11 @@ namespace Rtty.App
             qrz.Click += (_, _) => { var c = _call.Text?.Trim(); if (!string.IsNullOrEmpty(c)) OpenPath("https://www.qrz.com/db/" + Uri.EscapeDataString(c)); };
             var callRow = new DockPanel();
             DockPanel.SetDock(qrz, Dock.Right);
-            callRow.Children.Add(qrz); callRow.Children.Add(_qCall);
+            BuildAssistParts();
+            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { qrz, _entityBox } };
+            DockPanel.SetDock(right, Dock.Right);
+            callRow.Children.Clear();
+            callRow.Children.Add(right); callRow.Children.Add(_qCall);
             _qCall.FontSize = 24;
             _qBadgeBox.Child = _qBadge;
             _qBadgeBox.HorizontalAlignment = HorizontalAlignment.Left;
@@ -529,7 +541,7 @@ namespace Rtty.App
             Grid.SetColumnSpan(_exchField, 3); Add(fields, _exchField, 2, 0);
             _exch.FontFamily = Ui.Mono;
             foreach (var b in new[] { _exch, _rstR, _name, _qth }) HookAutoFill(b);
-            var qso = new StackPanel { Spacing = 7, Children = { Ui.Label("QSO-ASSISTENT"), callRow, _qBadgeBox, fields } };
+            var qso = new StackPanel { Spacing = 7, Children = { _qTitle, callRow, _qBadgeBox, _badges, _details, fields, _qrzStatus, _recentLink } };
             var qCard = Ui.Card(new ScrollViewer { Content = qso, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }, new Thickness(14, 10));
             ToolTip.SetTip(qCard, "Rufzeichen im Text anklicken übernimmt es. Strg + L loggt; im Contest F9 loggt, F10 verwirft.");
             UpdateAssistMode();
@@ -832,6 +844,7 @@ namespace Rtty.App
         {
             string c = (_call.Text ?? "").Trim().ToUpperInvariant();
             _qCall.Text = c.Length > 0 ? c : "—";
+            LookupStation(c.Length >= 3 ? c : "");
             if (c.Length < 3) { _qBadgeBox.IsVisible = false; return; }
             _qBadgeBox.IsVisible = true;
             bool worked = _logCalls.Contains(c);
@@ -845,6 +858,8 @@ namespace Rtty.App
                 _qBadge.Foreground = Ui.B(dupe ? Ui.Bad : Ui.Ok);
                 return;
             }
+            // außerhalb des Contests zeigen die Schilder darunter (wie CWKey) „Neu auf …“ und „Erstes QSO“, das Land steht im QTH
+            _qBadgeBox.IsVisible = false;
             _qBadge.Text = (worked ? "Schon im Log" : "Neu in RTTY") + (ent != null ? " · " + ent.Name : "");
             _qBadgeBox.Background = Ui.B(worked ? Ui.ButtonBg : Color.Parse("#3A2810"));
             _qBadge.Foreground = Ui.B(worked ? Ui.Text : Ui.Call);
@@ -885,6 +900,7 @@ namespace Rtty.App
             try
             {
                 MainLog.Add(q);
+                UpdateRecentLink(); _assistCall = "";
                 _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Logged);
                 _st.Corrector.ClearSession(); UpdateCallChips();
                 _ = UploadQsoAsync(q);
@@ -932,8 +948,10 @@ namespace Rtty.App
             if (res == null) return;
             _s = res;
             MainLog.Custom = _s.LogFile;
+            UpdateRecentLink(); _assistCall = ""; UpdateQso();
             StartCluster();
-            try { _s.Save(); } catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); }
+            try { _s.Save(); Program.LogToFile($"Einstellungen gespeichert: Frequenzanzeige {_s.FreqLook}, S-Meter {_s.MeterLook}"); }
+            catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); Program.LogToFile("Einstellungen speichern: " + ex.Message); }
             RefreshMacros();
             ApplyLooks();
             ApplyToggles();
