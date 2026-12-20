@@ -109,7 +109,6 @@ namespace Rtty.App
 
             Content = Build();
             ApplyLooks();
-            SizeChanged += (_, _) => FitMeter();
             ApplyToggles();
             StartCluster();
             RefreshMacros();
@@ -176,6 +175,8 @@ namespace Rtty.App
         {
             // Spalte 1: S-Meter (⚙ › Anzeige), ausgeblendet = wie bisher
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("336,Auto,8,212,8,372,8,134,8,*") };
+            _headerGrid = g;
+            g.SizeChanged += (_, _) => FitMeter();   // auch bei Vollbild und Windows-Skalierung zuverlässig
 
             // Frequenz (Mausrad: ±10 Hz, mit Umschalt ±100 Hz)
             var top = new DockPanel();
@@ -256,7 +257,7 @@ namespace Rtty.App
             var brand = new Border
             {
                 BorderBrush = Ui.B(Ui.AccentBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(11, 5),
-                Child = new TextBlock { Text = "RTTY · FT-991A Edition · DA6NEL", FontSize = 12, Foreground = Ui.B(Ui.Accent) },
+                Child = new TextBlock { Text = "RTTY · FT-991A Edition · DA6NEL", FontSize = 12, Foreground = Ui.B(Ui.Accent), TextTrimming = TextTrimming.CharacterEllipsis },
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             };

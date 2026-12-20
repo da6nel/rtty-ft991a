@@ -23,6 +23,7 @@ namespace Rtty.App
 
         private readonly SMeter _sMeter = new();
         private Border _meterCard = null!;
+        private Grid? _headerGrid;
 
         private Control BuildMeterCard()
         {
@@ -66,18 +67,21 @@ namespace Rtty.App
         /// <summary>
         /// Das S-Meter steht in voller Größe (gut 270 px), solange oben rechts genug Platz für Name, Verbinden, Logbuch und ⚙
         /// bleibt. Bei weniger Platz wird es kleiner (z. B. 1920 px mit 125 % Windows-Skalierung), erst unter etwa
-        /// 1500 px Fensterbreite blendet es sich aus; die Einstellung bleibt erhalten.
+        /// 1430 px Fensterbreite blendet es sich aus; die Einstellung bleibt erhalten.
         /// </summary>
         private void FitMeter()
         {
             if (_meterCard == null) return;
             bool want = Math.Clamp(_s.MeterLook, 0, 3) > 0;
-            double w = Bounds.Width > 0 ? Bounds.Width : Width;
-            // Kopfzeile = Fenster − 16; feste Kacheln 1086; rechts mindestens 215 für Name und Tasten; 8 Abstand
-            double avail = w - 16 - 1086 - 215 - 8;
+            // Breite der Kopfzeile selbst (die Fenstergröße kommt bei Vollbild nicht zuverlässig an); vor dem ersten Layout: Fenster − 16
+            double hw = _headerGrid != null && _headerGrid.Bounds.Width > 0 ? _headerGrid.Bounds.Width : (ClientSize.Width > 0 ? ClientSize.Width : Width) - 16;
+            // feste Kacheln 1086; rechts mindestens 175 für Verbinden, Logbuch und ⚙ (der Name kürzt sich); 8 Abstand
+            double avail = hw - 1086 - 175 - 8;
             double natural = _sMeter.Width + 6;
-            _meterCard.IsVisible = want && avail >= 170;
-            _meterCard.Width = Math.Min(natural, Math.Max(170, avail));
+            bool show = want && avail >= 150;
+            if (show != _meterCard.IsVisible && want) Program.LogToFile($"S-Meter {(show ? "sichtbar" : "ausgeblendet")}: Kopfzeile {hw:0} px, Platz {avail:0} px");
+            _meterCard.IsVisible = show;
+            _meterCard.Width = Math.Min(natural, Math.Max(150, avail));
         }
 
         /// <summary>Farben, Hintergrund und Schatten des Bernstein-Feldes; Größen bleiben gleich, damit nichts springt.</summary>

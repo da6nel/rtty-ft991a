@@ -1,6 +1,6 @@
-## RTTY FT-991A Edition 1.0.2 – Testversion (Frequenzanzeige + S-Meter)
+## RTTY FT-991A Edition 1.0.3 – Testversion (Frequenzanzeige + S-Meter)
 
-**Neu in 1.0.2:** Das S-Meter erscheint jetzt auch bei Windows-Skalierung (z. B. 1920 px mit 125 %). Statt sich unter 1620 px auszublenden, wird es kleiner; erst unter etwa 1500 px Fensterbreite verschwindet es.
+**Neu in 1.0.3:** Das S-Meter erscheint jetzt auch bei starker Windows-Skalierung im Vollbild (in 1.0.1 und 1.0.2 blieb es dort ausgeblendet). Es wird bei wenig Platz kleiner, der Programmname oben rechts kürzt sich; erst unter etwa 1430 px Fensterbreite blendet es sich aus.
 
 **Testversion zum Ausprobieren.** Die aktuelle Vollversion bleibt 1.0.0. Windows, ohne Installation: zip entpacken, `RTTY-FT991A.exe` starten. Einstellungen und Logbuch bleiben erhalten.
 
@@ -15,7 +15,7 @@ Einstellbar unter **⚙ › Anzeige**, wirkt sofort nach „Speichern“. Vorein
 **S-Meter** (neue Kachel neben der Frequenz): Kein S-Meter (wie bisher), Zeiger (hinterleuchtetes Bernstein-Instrument „SIGNAL LEVEL“), LCD-Segmente oder Nacht-Glas-Zeiger.
 - Empfang: S-Stufe und ≈ dBm vom FT-991A (SM0).
 - Senden: Leistung, SWR und ALC (RM5, RM6, RM4).
-- In schmaleren Fenstern wird das S-Meter kleiner, unter etwa 1500 px Breite blendet es sich aus, damit Trennen, Logbuch und ⚙ erreichbar bleiben.
+- In schmaleren Fenstern wird das S-Meter kleiner, unter etwa 1430 px Breite blendet es sich aus, damit Trennen, Logbuch und ⚙ erreichbar bleiben.
 
 ### So sieht es aus
 *Aufgenommen am Rechner mit nachgebildetem Funkgerät.*

@@ -155,7 +155,7 @@ namespace Rtty.App
                 ("Frequenzanzeige", _freqLook),
                 ("", Hint("Bernstein-LCD, -VFD und Hell-LCD: Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), Mausrad neben den Ziffern stimmt in diesem Schritt ab, Mausrad über einer Ziffer in genau dieser Stelle. Rechtsklick auf eine Ziffer rundet ab dort (3.591.270 → 3.591.000).")),
                 ("S-Meter", _meterLook),
-                ("", Hint("Neben der Frequenz. In schmaleren Fenstern wird es kleiner, unter etwa 1500 px Breite blendet es sich aus, damit oben rechts alles erreichbar bleibt. Empfang: S-Stufe und ≈ dBm vom FT-991A (SM0). Senden: Leistung, SWR und ALC (RM5, RM6, RM4). Ohne CAT (nur Audio) bleibt der Zeiger in Ruhe.")));
+                ("", Hint("Neben der Frequenz. In schmaleren Fenstern wird es kleiner, unter etwa 1430 px Breite blendet es sich aus, damit oben rechts alles erreichbar bleibt. Empfang: S-Stufe und ≈ dBm vom FT-991A (SM0). Senden: Leistung, SWR und ALC (RM5, RM6, RM4). Ohne CAT (nur Audio) bleibt der Zeiger in Ruhe.")));
 
             // ---- Logbuch
             _logFile = Ui.Input(s.LogFile, MainLog.DefaultPath, 13); _logFile.Width = 380;
