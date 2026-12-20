@@ -85,6 +85,11 @@ namespace Rtty.Settings
         /// <summary>Höhe des Wasserfalls in px (Rand ziehen); 0 = passt sich der Fensterhöhe an.</summary>
         public double WaterHeight { get; set; }
 
+        /// <summary>Frequenzanzeige (⚙ › Anzeige): 0 = wie bisher, 1 = Bernstein-LCD, 2 = Bernstein-VFD, 3 = Hell-LCD. Voreingestellt Bernstein-LCD (Daniel, 20.12.).</summary>
+        public int FreqLook { get; set; } = 1;
+        /// <summary>S-Meter im Kopf (⚙ › Anzeige): 0 = keins (wie bisher), 1 = Zeiger (Bernstein), 2 = LCD-Segmente, 3 = Nacht-Glas. Voreingestellt Zeiger.</summary>
+        public int MeterLook { get; set; } = 1;
+
         public static List<Macro> DefaultMacros() => new()
         {
             // Ebene 1 · Standard

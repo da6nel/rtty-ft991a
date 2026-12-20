@@ -108,6 +108,8 @@ namespace Rtty.App
             foreach (var c in _logCalls) _st.Corrector.KnownCalls.Add(c);
 
             Content = Build();
+            ApplyLooks();
+            SizeChanged += (_, _) => FitMeter();
             ApplyToggles();
             StartCluster();
             RefreshMacros();
@@ -172,7 +174,8 @@ namespace Rtty.App
 
         private Control BuildHeader()
         {
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("336,8,212,8,372,8,134,8,*") };
+            // Spalte 1: S-Meter (⚙ › Anzeige), ausgeblendet = wie bisher
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("336,Auto,8,212,8,372,8,134,8,*") };
 
             // Frequenz (Mausrad: ±10 Hz, mit Umschalt ±100 Hz)
             var top = new DockPanel();
@@ -182,16 +185,19 @@ namespace Rtty.App
             var fp = new DockPanel();
             DockPanel.SetDock(top, Dock.Top);
             fp.Children.Add(top);
-            fp.Children.Add(_freq);
+            fp.Children.Add(_freqHost);   // bisherige Anzeige oder Bernstein-Feld (ApplyLooks)
             var freqCard = Ui.Card(fp, new Thickness(14, 11));
             freqCard.PointerWheelChanged += (_, e) =>
             {
+                if (e.Handled) return;   // Mausrad über einer Ziffer: das erledigt die Ziffer selbst
+                if (_s.FreqLook > 0) { double d = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X; if (d != 0) _freqBig.Nudge(d > 0 ? 1 : -1); e.Handled = true; return; }
                 long step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 100 : 10;
                 if (_st.Rig.FreqA > 0) _ = _st.Rig.SetFreqAsync(_st.Rig.FreqA + (e.Delta.Y > 0 ? step : -step));
                 e.Handled = true;
             };
-            ToolTip.SetTip(freqCard, "Mausrad: ±10 Hz, mit Umschalt ±100 Hz");
+            _freqCard = freqCard;
             Add(g, freqCard, 0, 0);
+            Add(g, BuildMeterCard(), 0, 1);
 
             // Band, Lizenz
             var bandBtn = new Button
@@ -218,7 +224,7 @@ namespace Rtty.App
             var bandStack = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,*,Auto") };
             Add(bandStack, bandBtn, 0); Add(bandStack, barGrid, 2); Add(bandStack, _rttyZone, 3); Add(bandStack, licRow, 5);
             ToolTip.SetTip(_rttyZone, "RTTY-Bereich nach IARU-Region-1-Bandplan, geprüft wird das Mark-Signal (Anzeige − Mark-Ton in DATA-LSB). Contests nutzen oft mehr Platz.");
-            Add(g, Ui.Card(bandStack, new Thickness(14, 10)), 0, 2);
+            Add(g, Ui.Card(bandStack, new Thickness(14, 10)), 0, 3);
 
             // MODE BAUD SHIFT / S/N AFC LINK
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), RowDefinitions = new RowDefinitions("*,*") };
@@ -237,14 +243,14 @@ namespace Rtty.App
                 Grid.SetColumn(b, i % 3); Grid.SetRow(b, i / 3);
                 grid.Children.Add(b);
             }
-            Add(g, new Border { Background = Ui.B(Ui.Panel), BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = grid, ClipToBounds = true }, 0, 4);
+            Add(g, new Border { Background = Ui.B(Ui.Panel), BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Child = grid, ClipToBounds = true }, 0, 5);
 
             // Uhr
             var clock = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
             Add(clock, Ui.Label("UTC"), 0);
             _utc.VerticalAlignment = VerticalAlignment.Center;
             Add(clock, _utc, 1); Add(clock, _local, 2);
-            Add(g, Ui.Card(clock, new Thickness(14, 11)), 0, 6);
+            Add(g, Ui.Card(clock, new Thickness(14, 11)), 0, 7);
 
             // Name und Knöpfe
             var brand = new Border
@@ -278,7 +284,7 @@ namespace Rtty.App
             _status.HorizontalAlignment = HorizontalAlignment.Right;
             Add(right, _status, 2);
             Add(right, btns, 3);
-            Add(g, right, 0, 8);
+            Add(g, right, 0, 9);
             return g;
         }
 
@@ -612,6 +618,7 @@ namespace Rtty.App
                 _status.Text = $"{_st.Rig.Status} · {deep}" + (_st.AudioError.Length > 0 ? " · " + _st.AudioError : "");
             }
             if (_st.Transmitting) UpdateMeters();
+            UpdateSMeter();
         }
 
         private void UpdateRig()
@@ -626,6 +633,7 @@ namespace Rtty.App
             if (pad > 0 && hz > 0) _freq.Inlines.Add(new Avalonia.Controls.Documents.Run("88.888.888.888"[..pad]) { Foreground = Ui.B(Ui.Ghost) });
             _freq.Inlines.Add(new Avalonia.Controls.Documents.Run(f) { Foreground = Ui.B(Ui.Text) });
             _freq.Inlines.Add(new Avalonia.Controls.Documents.Run(" Hz") { FontSize = 15, Foreground = Ui.B(Ui.Dim) });
+            ShowFreqBig(r);
             _vfoLabel.Text = r.Trx ? "VFO A · TX" : "VFO A · RX";
             // DATA-LSB: die HF des Mark-Tons liegt um den Mark-Ton unter der Anzeige
             _markRf.Text = hz > 0 ? $"Mark {(hz - (long)_s.Mark).ToString("N0", Rtty.Lang.De)} Hz" : "";
@@ -926,6 +934,7 @@ namespace Rtty.App
             StartCluster();
             try { _s.Save(); } catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); }
             RefreshMacros();
+            ApplyLooks();
             ApplyToggles();
             _st.Start(_s);
             _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig);

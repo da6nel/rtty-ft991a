@@ -34,6 +34,7 @@ namespace Rtty.App
         private readonly CheckBox _qrzOn, _hrdOn, _cqAnswer, _cqBanks, _clOn;
         private readonly TextBox _clHost, _clPort;
         private readonly NumericUpDown _cqPause, _cqMax, _cqMin;
+        private readonly ComboBox _freqLook, _meterLook;
         private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
         public SettingsWindow(AppSettings s, string? tab = null)
@@ -147,6 +148,15 @@ namespace Rtty.App
                 ("", _cExNr), ("", _cExZone), ("CQ-Zone", _cZone), ("", _cExTime), ("Zusätzlich senden", _cText), ("Teile erhalten", _cRcvd),
                 ("", Hint("Ein neuer Contest (neue Datei, Nummer 001) beginnt im Contest-Logbuch mit „Neuer Contest“. Contest-Betrieb: Makro-Ebene 3 (Strg + 3).")));
 
+            // ---- Anzeige: Frequenzanzeige und S-Meter wie in CWKey 0.9.10, wirkt sofort nach „Speichern“
+            _freqLook = new ComboBox { ItemsSource = new[] { "Wie bisher (Nacht-Glas)", "Bernstein-LCD", "Bernstein-VFD (glühend)", "Hell-LCD" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.FreqLook, 0, 3) };
+            _meterLook = new ComboBox { ItemsSource = new[] { "Kein S-Meter (wie bisher)", "Zeiger (hinterleuchtetes Instrument)", "LCD (Segmente)", "Nacht-Glas (Zeiger)" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.MeterLook, 0, 3) };
+            var display = Form(
+                ("Frequenzanzeige", _freqLook),
+                ("", Hint("Bernstein-LCD, -VFD und Hell-LCD: Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), Mausrad neben den Ziffern stimmt in diesem Schritt ab, Mausrad über einer Ziffer in genau dieser Stelle. Rechtsklick auf eine Ziffer rundet ab dort (3.591.270 → 3.591.000).")),
+                ("S-Meter", _meterLook),
+                ("", Hint("Neben der Frequenz, in Fenstern ab etwa 1620 px Breite (schmaler blendet es sich aus, damit oben rechts alles erreichbar bleibt). Empfang: S-Stufe und ≈ dBm vom FT-991A (SM0). Senden: Leistung, SWR und ALC (RM5, RM6, RM4). Ohne CAT (nur Audio) bleibt der Zeiger in Ruhe.")));
+
             // ---- Logbuch
             _logFile = Ui.Input(s.LogFile, MainLog.DefaultPath, 13); _logFile.Width = 380;
             _exportDir = Ui.Input(s.AdifExportFolder, "leer = jedes Mal frei wählen", 13); _exportDir.Width = 380;
@@ -191,7 +201,7 @@ namespace Rtty.App
                 Items =
                 {
                     Tab("Station", station), Tab("Funkgerät", rig), Tab("Audio", audio),
-                    Tab("RTTY", rtty), Tab("Makros", mac), Tab("Contest", contest), Tab("Logbuch", logbook),
+                    Tab("RTTY", rtty), Tab("Makros", mac), Tab("Contest", contest), Tab("Logbuch", logbook), Tab("Anzeige", display),
                 },
             };
 
@@ -270,6 +280,8 @@ namespace Rtty.App
             s.RigctldHost = (_rigHost.Text ?? "127.0.0.1").Trim();
             s.RigctldPort = int.TryParse(_rigPort.Text, out int rp) ? rp : 4532;
             s.AutoDataLsb = _autoData.IsChecked == true;
+            s.FreqLook = Math.Max(0, _freqLook.SelectedIndex);
+            s.MeterLook = Math.Max(0, _meterLook.SelectedIndex);
             s.AudioIn = _audioIn.SelectedItem as string ?? s.AudioIn;
             s.AudioOut = _audioOut.SelectedItem as string ?? s.AudioOut;
             s.TxLevel = _txLevel.Value;
