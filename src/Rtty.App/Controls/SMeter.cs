@@ -234,7 +234,9 @@ namespace Rtty.App.Controls
                 }, null, new Rect(dial.Rect.X, dial.Rect.Y, dial.Rect.Width, 5));
             }
             // flacher, breiter Bogen: Drehpunkt weit unter dem Sichtfeld (verdeckt)
-            const double lampSweep = 86, outerR = 140;
+            // Halbmesser 140, bei schmalem Instrument kleiner, damit „+60“ und „100“ nicht am Rand abgeschnitten werden (RTTY: schmale Fenster)
+            const double lampSweep = 86;
+            double outerR = Math.Clamp((w - 70) / (2 * Math.Sin(lampSweep / 2 * Math.PI / 180)), 100, 140);
             var c = new Point(w / 2, face.Y + 36 + outerR);
             Point At(double p, double rr) { double a = (-lampSweep / 2 + p * lampSweep) * Math.PI / 180; return new Point(c.X + rr * Math.Sin(a), c.Y - rr * Math.Cos(a)); }
             var tf = new Typeface(Ui.Mono, FontStyle.Normal, FontWeight.Bold);

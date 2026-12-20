@@ -24,13 +24,14 @@ namespace Rtty.App
         private readonly SMeter _sMeter = new();
         private Border _meterCard = null!;
         private Grid? _headerGrid;
+        private Viewbox _meterBox = null!;
 
         private Control BuildMeterCard()
         {
-            _sMeter.HorizontalAlignment = HorizontalAlignment.Center;
-            _sMeter.VerticalAlignment = VerticalAlignment.Center;
-            // Viewbox: in schmaleren Fenstern (z. B. 1920 px mit 125 % Windows-Skalierung = 1536 px) verkleinert sich das Instrument
-            _meterCard = Ui.Card(new Viewbox { Child = _sMeter, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }, new Thickness(2));
+            // Viewbox: das Instrument wird so skaliert, dass es oben und unten bündig mit dem Frequenzfeld steht (FitMeter)
+            _meterBox = new Viewbox { Child = _sMeter, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch };
+            _meterCard = Ui.Card(_meterBox, new Thickness(0));
+            _freqHost.SizeChanged += (_, _) => FitMeter();
             _meterCard.Margin = new Thickness(8, 0, 0, 0);
             ToolTip.SetTip(_meterCard, "S-Meter vom FT-991A (SM0); beim Senden Leistung, SWR und ALC. Aussehen: ⚙ › Anzeige");
             return _meterCard;
@@ -61,13 +62,14 @@ namespace Rtty.App
             int ml = Math.Clamp(_s.MeterLook, 0, 3);
             _sMeter.Look = ml switch { 1 => MeterLook.Zeiger, 2 => MeterLook.Lcd, _ => MeterLook.Standard };
             FitMeter();
+            Avalonia.Threading.Dispatcher.UIThread.Post(FitMeter, Avalonia.Threading.DispatcherPriority.Background);   // nach dem Layout erneut
             UpdateRig();
         }
 
         /// <summary>
-        /// Das S-Meter steht in voller Größe (gut 270 px), solange oben rechts genug Platz für Name, Verbinden, Logbuch und ⚙
-        /// bleibt. Bei weniger Platz wird es kleiner (z. B. 1920 px mit 125 % Windows-Skalierung), erst unter etwa
-        /// 1430 px Fensterbreite blendet es sich aus; die Einstellung bleibt erhalten.
+        /// Das S-Meter ist immer so hoch wie das Frequenzfeld (oben und unten bündig) und bis 300 px breit, solange oben rechts
+        /// genug Platz für Verbinden, Logbuch und ⚙ bleibt. Bei weniger Platz wird es schmaler (Daniel: 1920 px mit ~130 %
+        /// Windows-Skalierung), erst unter etwa 1430 px Fensterbreite blendet es sich aus; die Einstellung bleibt erhalten.
         /// </summary>
         private void FitMeter()
         {
@@ -77,11 +79,27 @@ namespace Rtty.App
             double hw = _headerGrid != null && _headerGrid.Bounds.Width > 0 ? _headerGrid.Bounds.Width : (ClientSize.Width > 0 ? ClientSize.Width : Width) - 16;
             // feste Kacheln 1086; rechts mindestens 175 für Verbinden, Logbuch und ⚙ (der Name kürzt sich); 8 Abstand
             double avail = hw - 1086 - 175 - 8;
-            double natural = _sMeter.Width + 6;
             bool show = want && avail >= 150;
             if (show != _meterCard.IsVisible && want) Program.LogToFile($"S-Meter {(show ? "sichtbar" : "ausgeblendet")}: Kopfzeile {hw:0} px, Platz {avail:0} px");
             _meterCard.IsVisible = show;
-            _meterCard.Width = Math.Min(natural, Math.Max(150, avail));
+            double cw = Math.Min(300, Math.Max(150, avail));
+            _meterCard.Width = cw;
+            // Höhe und Lage des Frequenzfeldes (Bernstein-Feld bzw. bisherige Ziffern) in der Kopfzeile
+            double top = 30, fh = 78;
+            if (_headerGrid != null && _freqHost.Bounds.Height > 10 && _freqHost.TranslatePoint(new Point(0, 0), _headerGrid) is { } pt)
+            {
+                var inner = _freqHost.Child is Control c && c.Bounds.Height > 10 ? c : _freqHost;
+                var pi = inner.TranslatePoint(new Point(0, 0), _headerGrid) ?? pt;
+                top = pi.Y; fh = inner.Bounds.Height;
+            }
+            // Das Instrument zeichnet seine Fassung von y = 3 bis Höhe − 3 (bei 100 Einheiten Höhe): diese Fassung genau auf das Feld legen
+            const double nat = 100, inset = 3;
+            double scale = fh / (nat - 2 * inset);
+            double boxH = nat * scale, boxW = cw - 2;   // 1 px Rahmen der Karte je Seite
+            _sMeter.Height = nat;
+            _sMeter.Width = Math.Max(200, boxW / scale);
+            _meterBox.Height = boxH; _meterBox.Width = boxW;
+            _meterBox.Margin = new Thickness(0, top - inset * scale - 1, 0, 0);   // − 1: Rahmen der Karte
         }
 
         /// <summary>Farben, Hintergrund und Schatten des Bernstein-Feldes; Größen bleiben gleich, damit nichts springt.</summary>
