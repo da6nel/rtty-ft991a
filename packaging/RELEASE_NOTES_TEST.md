@@ -1,4 +1,11 @@
-## RTTY FT-991A Edition 1.0.5 – Testversion (Frequenzanzeige + S-Meter)
+## RTTY FT-991A Edition 1.0.6 – Testversion (Frequenzanzeige, S-Meter, Stationsdaten)
+
+**Neu in 1.0.6:**
+- **Stationsdaten im QSO-Assistenten wie in CWKey:** Name, QTH und Locator der Gegenstation von QRZ.com, Entfernung und Richtung von deinem Locator, „Neu auf 80 m“, „Erstes QSO“ bzw. „Schon gearbeitet“, Präfix und Kontinent, dazu „Letzte QSOs“ (Klick übernimmt das Rufzeichen). QRZ-Benutzername und -Passwort unter ⚙ › Logbuch eintragen („Prüfen“ testet die Anmeldung). Name und QTH von QRZ.com kommen nur in leere Felder.
+- **Trennen** hält jetzt auch Audio, Wasserfall und Decoder an; „Verbinden“ startet alles wieder.
+- **Einstellungen:** Ein zweites, noch offenes Programmfenster überschreibt beim Schließen keine neueren Einstellungen mehr. `rtty-log.txt` protokolliert beim Start und Speichern Frequenzanzeige und S-Meter – falls Einstellungen wieder verloren gehen, bitte diese Datei schicken.
+
+![QSO-Assistent](https://github.com/da6nel/rtty-ft991a/raw/claude/project-thread-vu99r2/packaging/test-101/4-qso-assistent.png)
 
 **Neu in 1.0.5:** Das S-Meter ist jetzt genauso hoch wie das Frequenzfeld, oben und unten bündig, auch bei Windows-Skalierung. In schmalen Fenstern wird es schmaler, nicht niedriger.
 
