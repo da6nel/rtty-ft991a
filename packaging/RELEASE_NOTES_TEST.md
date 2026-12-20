@@ -1,4 +1,6 @@
-## RTTY FT-991A Edition 1.0.3 – Testversion (Frequenzanzeige + S-Meter)
+## RTTY FT-991A Edition 1.0.4 – Testversion (Frequenzanzeige + S-Meter)
+
+**Neu in 1.0.4:** „Trennen“ oben rechts trennt jetzt wirklich: Der Knopf wechselt auf „Verbinden“, Frequenz und S-Meter gehen aus, ein erneuter Klick verbindet wieder (der Fehler bestand seit 0.1).
 
 **Neu in 1.0.3:** Das S-Meter erscheint jetzt auch bei starker Windows-Skalierung im Vollbild (in 1.0.1 und 1.0.2 blieb es dort ausgeblendet). Es wird bei wenig Platz kleiner, der Programmname oben rechts kürzt sich; erst unter etwa 1430 px Fensterbreite blendet es sich aus.
 

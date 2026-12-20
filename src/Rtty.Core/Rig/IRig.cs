@@ -108,6 +108,18 @@ namespace Rtty.Rig
         protected void Write(string s) { try { Log?.Invoke(s); } catch { } }
         protected void Changed() { try { StateChanged?.Invoke(); } catch { } }
 
+        /// <summary>
+        /// Nach „Trennen“: als getrennt melden. Die Schleife bricht beim Abbrechen vorher ab, ohne Connected zurückzusetzen;
+        /// deshalb blieb der Knopf bis 1.0.3 auf „Trennen“ stehen und die alte Frequenz sichtbar.
+        /// </summary>
+        protected void MarkDisconnected()
+        {
+            Ready = Connected = false; Trx = false; Tuning = false;
+            FreqA = 0; RxDbm = float.NaN; TxPowerW = TxSwr = TxAlc = double.NaN;
+            Status = "getrennt (Verbinden: neu verbinden)";
+            Changed();
+        }
+
         public abstract void Start();
         public abstract Task<bool> SetFreqAsync(long hz);
         public abstract Task<bool> SetDataLsbAsync();
@@ -138,5 +150,6 @@ namespace Rtty.Rig
         public override Task<bool> SetFreqAsync(long hz) => Task.FromResult(false);
         public override Task<bool> SetDataLsbAsync() => Task.FromResult(false);
         public override Task<bool> SetPttAsync(bool tx) { Trx = tx; Changed(); return Task.FromResult(true); }
+        public override void Dispose() { base.Dispose(); MarkDisconnected(); }
     }
 }

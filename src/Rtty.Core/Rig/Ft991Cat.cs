@@ -329,6 +329,7 @@ namespace Rtty.Rig
             base.Dispose();
             try { _loop?.Wait(1500); } catch { }
             Close();
+            MarkDisconnected();
         }
     }
 }
