@@ -28,7 +28,8 @@ namespace Rtty.App
         {
             _sMeter.HorizontalAlignment = HorizontalAlignment.Center;
             _sMeter.VerticalAlignment = VerticalAlignment.Center;
-            _meterCard = Ui.Card(_sMeter, new Thickness(2));
+            // Viewbox: in schmaleren Fenstern (z. B. 1920 px mit 125 % Windows-Skalierung = 1536 px) verkleinert sich das Instrument
+            _meterCard = Ui.Card(new Viewbox { Child = _sMeter, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }, new Thickness(2));
             _meterCard.Margin = new Thickness(8, 0, 0, 0);
             ToolTip.SetTip(_meterCard, "S-Meter vom FT-991A (SM0); beim Senden Leistung, SWR und ALC. Aussehen: ⚙ › Anzeige");
             return _meterCard;
@@ -63,15 +64,20 @@ namespace Rtty.App
         }
 
         /// <summary>
-        /// Das S-Meter braucht in der Kopfzeile gut 280 px. In schmalen Fenstern (unter etwa 1620 px) blendet es sich aus,
-        /// damit Verbinden, Logbuch und ⚙ oben rechts erreichbar bleiben; die Einstellung bleibt erhalten.
+        /// Das S-Meter steht in voller Größe (gut 270 px), solange oben rechts genug Platz für Name, Verbinden, Logbuch und ⚙
+        /// bleibt. Bei weniger Platz wird es kleiner (z. B. 1920 px mit 125 % Windows-Skalierung), erst unter etwa
+        /// 1500 px Fensterbreite blendet es sich aus; die Einstellung bleibt erhalten.
         /// </summary>
         private void FitMeter()
         {
             if (_meterCard == null) return;
             bool want = Math.Clamp(_s.MeterLook, 0, 3) > 0;
             double w = Bounds.Width > 0 ? Bounds.Width : Width;
-            _meterCard.IsVisible = want && w >= 1620;
+            // Kopfzeile = Fenster − 16; feste Kacheln 1086; rechts mindestens 215 für Name und Tasten; 8 Abstand
+            double avail = w - 16 - 1086 - 215 - 8;
+            double natural = _sMeter.Width + 6;
+            _meterCard.IsVisible = want && avail >= 170;
+            _meterCard.Width = Math.Min(natural, Math.Max(170, avail));
         }
 
         /// <summary>Farben, Hintergrund und Schatten des Bernstein-Feldes; Größen bleiben gleich, damit nichts springt.</summary>
