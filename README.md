@@ -15,9 +15,20 @@ Frequenzanzeige und S-Meter im Bernstein-Stil und Stationsdaten der Gegenstation
 
 Die aktuelle Version steht unter **[Releases](https://github.com/da6nel/rtty-ft991a/releases/latest)**:
 `RTTY-FT991A-win-x64.zip` herunterladen, entpacken (z. B. nach `C:\RTTY-FT991A`) und `RTTY-FT991A.exe` starten.
-.NET muss nicht installiert sein. Den Yaesu-USB-Treiber (CP210x) wie für CWKey installiert lassen.
+.NET muss nicht installiert sein.
 
 Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Dokumente\RTTY-FT991A\Contest`.
+
+### Treiber (Windows)
+
+* **CAT (Steuerung):** Der FT-991A meldet sich am USB-Anschluss mit einem Silicon-Labs-Baustein **CP210x**. Dafür muss
+  der **CP210x-USB-Treiber (Virtual COM Port)** installiert sein: Download bei Silicon Labs unter
+  [USB to UART Bridge VCP Drivers](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers?tab=downloads)
+  („CP210x Universal Windows Driver“), alternativ der Yaesu-Treiber von der FT-991A-Seite bei Yaesu (Downloads/Files).
+  Danach erscheinen im Geräte-Manager zwei COM-Ports: **Enhanced COM Port** (CAT, diesen im Programm wählen) und
+  **Standard COM Port**. Wer CWKey FT-991A Edition schon nutzt, hat den Treiber bereits.
+* **Audio:** Die eingebaute USB-Soundkarte („USB Audio CODEC“) braucht **keinen** Treiber, Windows erkennt sie
+  selbst. Virtuelle Audiokabel sind nicht nötig.
 
 ## Funktionen
 
