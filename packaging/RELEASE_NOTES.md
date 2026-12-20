@@ -2,6 +2,8 @@
 
 RTTY-Programm für den **Yaesu FT-991A**, Windows 10/11, ohne Installation: zip entpacken, `RTTY-FT991A.exe` starten.
 
+**Treiber:** Für CAT braucht der FT-991A den **CP210x-USB-Treiber** (Virtual COM Port) von Silicon Labs: [USB to UART Bridge VCP Drivers](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers?tab=downloads) („CP210x Universal Windows Driver“). Im Programm dann den **Enhanced COM Port** wählen. Wer CWKey FT-991A Edition nutzt, hat ihn schon. Die USB-Soundkarte des FT-991A braucht keinen Treiber, virtuelle Audiokabel sind nicht nötig.
+
 ![Hauptfenster](https://raw.githubusercontent.com/da6nel/rtty-ft991a/claude/project-thread-vu99r2/docs/bilder/hauptfenster.png)
 
 **Neu in 1.1.0**
