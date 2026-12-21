@@ -72,6 +72,15 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
   **F10** verwirft. Doppelte Stationen werden gemeldet. Export als Cabrillo 3.0 (Mode RY) und ADIF.
   Vorlagen: OK DX RTTY, CQ WW RTTY, ARRL RTTY Roundup, BARTG HF RTTY, Allgemein.
 
+**Aktionen: WWA 01/2027** (neu in 1.2, wie CWKey FT-991A Edition 0.9.11)
+* **Alarmleiste** über dem Wasserfall: die neueste der 96 WWA-Sonderstationen, die gerade **in RTTY** gemeldet wird und
+  heute auf diesem Band noch fehlt. Klick stellt Frequenz (Mark) und Rufzeichen ein. Nur optisch, kein Ton.
+* Quellen: **Reverse Beacon Network**, eigener DX-Cluster, eigener Decoder („gehört“).
+* **„Liste ›“**: alle gemeldeten Stationen, „heute gearbeitet“ je Band, vorläufige Punkte (RTTY 5 je QSO, Digi-Stufen
+  400/800/1500). Gewertet wird nur, was auf [hamaward.cloud](https://hamaward.cloud/wwa) steht.
+* Liste bearbeiten, von der Teamseite einfügen, weitere Aktionen per „Neue Aktion (Kopie)“. Dateien liegen in
+  `%APPDATA%\RTTY-FT991A\Aktionen`.
+
 **Sonstiges**
 * CAT direkt über COM oder Hamlib `rigctld`, Rig-Leiste (Filter, NB, DNR, Notch, ATT, IPO, Leistung, TUNE).
   **Trennen** gibt den COM-Port frei und hält Audio, Wasserfall und Decoder an, **Verbinden** startet alles wieder.

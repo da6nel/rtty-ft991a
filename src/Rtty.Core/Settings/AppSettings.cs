@@ -141,6 +141,18 @@ namespace Rtty.Settings
         public string ClusterHost { get; set; } = "127.0.0.1";
         public int ClusterPort { get; set; } = 7373;
 
+        // ---- Aktion mit Sonderstationen (z. B. WWA), wie CWKey 0.9.11
+        /// <summary>Alarmleiste und Stationsliste.</summary>
+        public bool AwardOn { get; set; } = true;
+        /// <summary>Reverse Beacon Network (Skimmer weltweit) als Quelle.</summary>
+        public bool AwardRbn { get; set; } = true;
+        /// <summary>Zum Ausprobieren: Alarm schon vor dem Beginn der Aktion.</summary>
+        public bool AwardPreview { get; set; }
+        /// <summary>Zuletzt gewählte Aktion (Dateiname in %APPDATA%\RTTY-FT991A\Aktionen).</summary>
+        public string AwardFile { get; set; } = "";
+        public double AwardWinW { get; set; } = 720;
+        public double AwardWinH { get; set; } = 560;
+
         // ---- Contest (Ebene 3)
         public string ContestPreset { get; set; } = "okdx";
         public string ContestId { get; set; } = "OK-DX-RTTY";

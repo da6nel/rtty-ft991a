@@ -50,6 +50,15 @@ namespace Rtty.Logging
             return Entries().FindAll(e => e.Call == call);
         }
 
+        /// <summary>Rufzeichen ohne Zusätze: DL1ABC/P → DL1ABC, OE/DL1ABC → DL1ABC.</summary>
+        public static string Base(string call)
+        {
+            string best = "";
+            foreach (var p in (call ?? "").Trim().ToUpperInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries))
+                if (p.Length > best.Length) best = p;
+            return best;
+        }
+
         /// <summary>Alle Rufzeichen im Logbuch (für die Kontextkorrektur und „schon gearbeitet“).</summary>
         public static HashSet<string> Calls()
         {

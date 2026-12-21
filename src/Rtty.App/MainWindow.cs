@@ -100,7 +100,7 @@ namespace Rtty.App
             _st.Log += line => Dispatcher.UIThread.Post(() => OnLog(line));
             _st.Raw += (d, list) => { if (d == DecoderId.A) _water.AddChars(list); };
             _st.Voted += v => _compare.Add(v);
-            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); string t = new string(sh.Select(c => c.C).ToArray()); CqHeardText(t); AutoFill(t); };
+            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); string t = new string(sh.Select(c => c.C).ToArray()); CqHeardText(t); AutoFill(t); AwardHeardText(t); };
             _st.Sent += t => _text.AddSent(t);
             _st.TxChanged += on => Dispatcher.UIThread.Post(() => OnTx(on));
             MainLog.Custom = s.LogFile;
@@ -134,7 +134,7 @@ namespace Rtty.App
                 // den Werten dieses Fensters überschreiben (sonst gingen die zuletzt gewählten Einstellungen verloren)
                 if (AppSettings.ChangedElsewhere()) Program.LogToFile("Einstellungen beim Schließen nicht gespeichert: inzwischen von einem anderen Fenster geändert");
                 else try { _s.Save(); } catch (Exception ex) { Program.LogToFile("Einstellungen speichern: " + ex.Message); }
-                _cluster?.Dispose(); _st.Dispose();
+                _cluster?.Dispose(); _rbn?.Dispose(); _st.Dispose();
             };
             KeyDown += OnKey;
         }
@@ -143,9 +143,11 @@ namespace Rtty.App
 
         private Control Build()
         {
-            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,8,*,8,Auto,42,8,40") };
+            var root = new Grid { Margin = new Thickness(8), RowDefinitions = new RowDefinitions("120,8,44,Auto,*,8,Auto,42,8,40") };
             Add(root, BuildHeader(), 0);
             Add(root, BuildRigBar(), 2);
+            // Alarmleiste einer Aktion (z. B. WWA) über dem Wasserfall, darunter der übliche Abstand
+            Add(root, new StackPanel { Children = { BuildAwardBar(), new Border { Height = 8 } } }, 3);
             // Wasserfall und Text links, QSO-Assistent rechts über die volle Höhe (die Abstimm-Kachel ist ausgeblendet).
             // Der Rand zwischen Wasserfall und Text lässt sich ziehen (wie in CWKey); ohne gespeicherte Höhe passt sie
             // sich der Fensterhöhe an, damit auf 720p-Bildschirmen mehrere Textzeilen sichtbar bleiben.
@@ -435,6 +437,7 @@ namespace Rtty.App
             Ui.Toggle(_bCluster, _s.ClusterOn);
             if (!_s.ClusterOn || string.IsNullOrWhiteSpace(_s.ClusterHost)) { _water.Spots = new(); return; }
             _cluster = new Rtty.Spots.ClusterClient(_s.ClusterHost.Trim(), _s.ClusterPort, _s.MyCall);
+            _cluster.SpotReceived += sp => _awardSpots.Add(sp, "Cluster");
             _cluster.Start();
         }
 
@@ -593,6 +596,7 @@ namespace Rtty.App
             _st.Tick();
             CqTick();
             if (_tick % 10 == 0) UpdateSpots();
+            if (_tick % 20 == 5) AwardTick();
             var es = _st.Status;
             _water.Now = es.Time;
             _water.Mark = _s.Mark; _water.Space = _s.Space; _water.Baud = _s.Baud;
@@ -947,6 +951,7 @@ namespace Rtty.App
             var res = await w.ShowDialog<AppSettings?>(this);
             if (res == null) return;
             _s = res;
+            _awardWin?.UseSettings(_s);
             MainLog.Custom = _s.LogFile;
             UpdateRecentLink(); _assistCall = ""; UpdateQso();
             StartCluster();
