@@ -85,7 +85,7 @@ namespace Rtty.Settings
         /// <summary>Höhe des Wasserfalls in px (Rand ziehen); 0 = passt sich der Fensterhöhe an.</summary>
         public double WaterHeight { get; set; }
 
-        /// <summary>Frequenzanzeige (⚙ › Anzeige): 0 = wie bisher, 1 = Bernstein-LCD, 2 = Bernstein-VFD, 3 = Hell-LCD. Voreingestellt Bernstein-LCD (Daniel, 20.12.).</summary>
+        /// <summary>Frequenzanzeige (⚙ › Anzeige): 0 = Nacht-Glas, 1 = Bernstein-LCD, 2 = Bernstein-VFD, 3 = Hell-LCD. Voreingestellt Bernstein-LCD (Daniel, 20.12.).</summary>
         public int FreqLook { get; set; } = 1;
         /// <summary>S-Meter im Kopf (⚙ › Anzeige): 0 = keins (wie bisher), 1 = Zeiger (Bernstein), 2 = LCD-Segmente, 3 = Nacht-Glas. Voreingestellt Zeiger.</summary>
         public int MeterLook { get; set; } = 1;
@@ -140,6 +140,18 @@ namespace Rtty.Settings
         public bool ClusterOn { get; set; } = true;
         public string ClusterHost { get; set; } = "127.0.0.1";
         public int ClusterPort { get; set; } = 7373;
+
+        // ---- Aktion mit Sonderstationen (z. B. WWA), wie CWKey 0.9.11
+        /// <summary>Alarmleiste und Stationsliste.</summary>
+        public bool AwardOn { get; set; } = true;
+        /// <summary>Reverse Beacon Network (Skimmer weltweit) als Quelle.</summary>
+        public bool AwardRbn { get; set; } = true;
+        /// <summary>Zum Ausprobieren: Alarm schon vor dem Beginn der Aktion.</summary>
+        public bool AwardPreview { get; set; }
+        /// <summary>Zuletzt gewählte Aktion (Dateiname in %APPDATA%\RTTY-FT991A\Aktionen).</summary>
+        public string AwardFile { get; set; } = "";
+        public double AwardWinW { get; set; } = 720;
+        public double AwardWinH { get; set; } = 560;
 
         // ---- Contest (Ebene 3)
         public string ContestPreset { get; set; } = "okdx";

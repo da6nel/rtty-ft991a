@@ -1,4 +1,4 @@
-// RTTY · FT-991A Edition · DA6NEL (übernommen aus CWKey FT-991A Edition 0.9.10) — große Frequenzanzeige mit Abstimmen per Mausrad auf jeder Ziffer
+// RTTY · FT-991A Edition · DA6NEL (übernommen aus CWKey FT-991A Edition 0.9.11) — große Frequenzanzeige mit Abstimmen per Mausrad auf jeder Ziffer
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
