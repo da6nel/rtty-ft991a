@@ -29,8 +29,7 @@ namespace Rtty.App
         private DateTime _qsoStart = DateTime.UtcNow;
 
         // Kopf
-        private readonly TextBlock _freq = new() { FontFamily = Ui.MonoLight, FontSize = 44, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock _vfoLabel = Ui.Label("VFO A · RX");
+        private readonly TextBlock _vfoLabel = Ui.Label("VFO A");
         private readonly TextBlock _markRf = new() { FontFamily = Ui.Mono, FontSize = 11, Foreground = Ui.B(Ui.Dim) };
         private readonly TextBlock _band = Ui.MonoText("—", 17, true);
         private readonly TextBlock _rttyZone = new() { FontSize = 11, Foreground = Ui.B(Ui.Dim), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
@@ -196,14 +195,13 @@ namespace Rtty.App
             var fp = new DockPanel();
             DockPanel.SetDock(top, Dock.Top);
             fp.Children.Add(top);
-            fp.Children.Add(_freqHost);   // bisherige Anzeige oder Bernstein-Feld (ApplyLooks)
-            var freqCard = Ui.Card(fp, new Thickness(14, 11));
+            fp.Children.Add(_freqHost);   // Funkgeräte-Display (ApplyLooks)
+            var freqCard = Ui.Card(fp, new Thickness(9, 6));
             freqCard.PointerWheelChanged += (_, e) =>
             {
                 if (e.Handled) return;   // Mausrad über einer Ziffer: das erledigt die Ziffer selbst
-                if (_s.FreqLook > 0) { double d = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X; if (d != 0) _freqBig.Nudge(d > 0 ? 1 : -1); e.Handled = true; return; }
-                long step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 100 : 10;
-                if (_st.Rig.FreqA > 0) _ = _st.Rig.SetFreqAsync(_st.Rig.FreqA + (e.Delta.Y > 0 ? step : -step));
+                double d = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;
+                if (d != 0) _freqBig.Nudge(d > 0 ? 1 : -1);
                 e.Handled = true;
             };
             _freqCard = freqCard;
@@ -636,22 +634,14 @@ namespace Rtty.App
             }
             if (_st.Transmitting) UpdateMeters();
             UpdateSMeter();
+            if (_tick % 2 == 0) ShowLcd();
         }
 
         private void UpdateRig()
         {
             var r = _st.Rig;
             long hz = r.FreqA;
-            string f = hz > 0 ? hz.ToString("N0", Rtty.Lang.De) : "—";
-            // führende Stellen bis 100 MHz grau („883.585.625“)
-            _freq.Inlines?.Clear();
-            _freq.Inlines ??= new Avalonia.Controls.Documents.InlineCollection();
-            int pad = Math.Max(0, 11 - f.Length);
-            if (pad > 0 && hz > 0) _freq.Inlines.Add(new Avalonia.Controls.Documents.Run("88.888.888.888"[..pad]) { Foreground = Ui.B(Ui.Ghost) });
-            _freq.Inlines.Add(new Avalonia.Controls.Documents.Run(f) { Foreground = Ui.B(Ui.Text) });
-            _freq.Inlines.Add(new Avalonia.Controls.Documents.Run(" Hz") { FontSize = 15, Foreground = Ui.B(Ui.Dim) });
-            ShowFreqBig(r);
-            _vfoLabel.Text = r.Trx ? "VFO A · TX" : "VFO A · RX";
+            ShowLcd();
             // DATA-LSB: die HF des Mark-Tons liegt um den Mark-Ton unter der Anzeige
             _markRf.Text = hz > 0 ? $"Mark {(hz - (long)_s.Mark).ToString("N0", Rtty.Lang.De)} Hz" : "";
             var band = BandPlan.Find(hz);
@@ -927,8 +917,8 @@ namespace Rtty.App
 
         private void ToggleConnect()
         {
-            if (_st.Rig.Connected) { _st.Disconnect(); UpdateRig(); }
-            else { _st.Start(_s); _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig); }
+            if (_st.Rig.Connected) { _linkOff = true; _st.Disconnect(); UpdateRig(); }
+            else { _linkOff = false; _st.Start(_s); _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig); }
         }
 
         private void ApplyToggles()
@@ -960,6 +950,7 @@ namespace Rtty.App
             RefreshMacros();
             ApplyLooks();
             ApplyToggles();
+            _linkOff = false;
             _st.Start(_s);
             _st.Rig.StateChanged += () => Dispatcher.UIThread.Post(UpdateRig);
             UpdateRig();

@@ -1,4 +1,4 @@
-// RTTY · FT-991A Edition · DA6NEL — Frequenzanzeige und S-Meter wählbar (⚙ › Anzeige), wie CWKey FT-991A Edition 0.9.10
+// RTTY · FT-991A Edition · DA6NEL — Frequenzanzeige und S-Meter wählbar (⚙ › Anzeige), wie CWKey FT-991A Edition 0.9.11 (Frequenzfeld als Funkgeräte-Display)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
@@ -14,11 +14,11 @@ namespace Rtty.App
     public sealed partial class MainWindow
     {
         private Border _freqCard = null!;
-        /// <summary>Platz der großen Frequenz: bisherige Textzeile oder das Bernstein-Feld.</summary>
+        /// <summary>Platz des Displays in der Kopfzeile.</summary>
         private readonly Border _freqHost = new();
-        private readonly FreqDisplay _freqBig = new() { DigitFont = Ui.MonoLight, DigitSize = 38, Mask = "888.888.888", GhostOpacity = 0.07, VerticalAlignment = VerticalAlignment.Bottom };
-        private readonly TextBlock _freqUnit = new() { Text = "Hz", FontFamily = Ui.MonoLight, FontSize = 14, Margin = new Thickness(6, 0, 0, 8), VerticalAlignment = VerticalAlignment.Bottom };
-        private Border? _freqPanel;
+        private readonly FreqDisplay _freqBig = new() { DigitFont = Ui.MonoLight, DigitSize = 40, Mask = "888.888.888", GhostOpacity = 0, VerticalAlignment = VerticalAlignment.Bottom };
+        private readonly TextBlock _freqUnit = new() { Text = "Hz", FontFamily = Ui.MonoLight, FontSize = 14, Margin = new Thickness(5, 0, 0, 9), VerticalAlignment = VerticalAlignment.Bottom };
+        private LcdPanel? _freqPanel;
         private IBrush _freqDigit = Brushes.White;
 
         private readonly SMeter _sMeter = new();
@@ -40,25 +40,16 @@ namespace Rtty.App
         /// <summary>Stil von Frequenzanzeige und S-Meter aus den Einstellungen übernehmen (sofort, ohne Neustart).</summary>
         private void ApplyLooks()
         {
-            int fl = Math.Clamp(_s.FreqLook, 0, 3);
-            if (fl == 0)
+            if (_freqPanel == null)
             {
-                _freqHost.Child = _freq;
-                ToolTip.SetTip(_freqCard, "Mausrad: ±10 Hz, mit Umschalt ±100 Hz");
-            }
-            else
-            {
-                if (_freqPanel == null)
-                {
-                    _freqBig.Tune += hz => { if (_st.Rig.Ready && !_st.Rig.Trx) _ = _st.Rig.SetFreqAsync(hz); };
-                    _freqBig.TuneStep = 100;
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { _freqBig, _freqUnit } };
-                    _freqPanel = new Border { Child = row, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 3, 0, 0), Padding = new Thickness(8, 0, 8, 2) };
-                }
-                ApplyFreqLook((FreqLook)fl);
+                _freqBig.Tune += hz => { if (_st.Rig.Ready && !_st.Rig.Trx) _ = _st.Rig.SetFreqAsync(hz); };
+                _freqBig.TuneStep = 100;
+                _freqBig.Show(0, NoFreq);
+                _freqPanel = new LcdPanel(new StackPanel { Orientation = Orientation.Horizontal, Children = { _freqBig, _freqUnit } }) { Margin = new Thickness(0, 3, 0, 0) };
                 _freqHost.Child = _freqPanel;
                 ToolTip.SetTip(_freqCard, "Klick auf eine Ziffer: Abstimmschritt (Strich). Mausrad über einer Ziffer: in dieser Stelle, daneben: im gewählten Schritt. Rechtsklick auf eine Ziffer: ab dort runden");
             }
+            ApplyFreqLook((FreqLook)Math.Clamp(_s.FreqLook, 0, 3));
             int ml = Math.Clamp(_s.MeterLook, 0, 3);
             _sMeter.Look = ml switch { 1 => MeterLook.Zeiger, 2 => MeterLook.Lcd, _ => MeterLook.Standard };
             FitMeter();
@@ -102,7 +93,7 @@ namespace Rtty.App
             _meterBox.Margin = new Thickness(0, top - inset * scale - 1, 0, 0);   // − 1: Rahmen der Karte
         }
 
-        /// <summary>Farben, Hintergrund und Schatten des Bernstein-Feldes; Größen bleiben gleich, damit nichts springt.</summary>
+        /// <summary>Farben, Hintergrund und Schatten des Displays; Größen bleiben gleich, damit nichts springt.</summary>
         private void ApplyFreqLook(FreqLook look)
         {
             static IBrush V(string top, string bottom) => new LinearGradientBrush
@@ -110,43 +101,73 @@ namespace Rtty.App
                 StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
                 GradientStops = { new GradientStop(Color.Parse(top), 0), new GradientStop(Color.Parse(bottom), 1) },
             };
-            var p = _freqPanel!;
-            _freqBig.DigitEffect = null;
-            double ghost;
-            switch (look)
+            static IEffect Shadow(string c) => new DropShadowEffect { OffsetX = 1, OffsetY = 1.5, BlurRadius = 0, Color = Color.Parse(c), Opacity = 1 };
+            static IEffect Glow() => new DropShadowEffect { OffsetX = 0, OffsetY = 0, BlurRadius = 9, Color = Color.Parse("#FF9A2E"), Opacity = 0.8 };
+            // Farbe der Zeichen, Schrift in hervorgehobenen Feldern, Hintergrund beim Empfang und beim Senden, Raster, Schatten/Glühen
+            var (ink, paper, bg, bgTx, raster, effect) = look switch
             {
-                case FreqLook.BernsteinVfd:
-                    p.Background = V("#0C0805", "#120B06");
-                    _freqDigit = Ui.B(Color.Parse("#FFB862")); _freqBig.GhostBrush = Ui.B(Color.Parse("#3A2410")); ghost = 0.9;
-                    _freqBig.DigitEffect = new DropShadowEffect { OffsetX = 0, OffsetY = 0, BlurRadius = 12, Color = Color.Parse("#FF9A2E"), Opacity = 0.85 };
-                    _freqUnit.Foreground = Ui.B(Color.Parse("#C98A40"));
-                    break;
-                case FreqLook.HellLcd:
-                    p.Background = V("#F8E3B4", "#EFCF8C");
-                    _freqDigit = Ui.B(Color.Parse("#151008")); _freqBig.GhostBrush = _freqDigit; ghost = 0.10;
-                    _freqUnit.Foreground = Ui.B(Color.Parse("#6B5530"));
-                    break;
-                default:   // Bernstein-LCD
-                    p.Background = V("#F7A94C", "#E58322");
-                    _freqDigit = Ui.B(Color.Parse("#2A1604")); _freqBig.GhostBrush = _freqDigit; ghost = 0.12;
-                    _freqBig.DigitEffect = new DropShadowEffect { OffsetX = 1, OffsetY = 2, BlurRadius = 0, Color = Color.Parse("#2A000000"), Opacity = 1 };
-                    _freqUnit.Foreground = Ui.B(Color.Parse("#5A3410"));
-                    break;
-            }
-            _freqBig.StepBrush = _freqDigit;
-            p.BorderThickness = new Thickness(1); p.BorderBrush = Ui.B(Color.Parse("#50000000"));
-            p.BoxShadow = BoxShadows.Parse("inset 0 3 4 0 #66000000");
-            _freqBig.GhostOpacity = ghost; _freqBig.DigitBrush = _freqDigit;
+                FreqLook.BernsteinLcd => ("#2A1604", "#F0993A", V("#F7A94C", "#E58322"), V("#FF8D4A", "#DF5A22"), "#1F783C00", Shadow("#2A000000")),
+                FreqLook.BernsteinVfd => ("#FFB862", "#0C0805", V("#0C0805", "#120B06"), V("#260803", "#180502"), "#2C000000", Glow()),
+                FreqLook.HellLcd => ("#151008", "#F4D9A0", V("#F8E3B4", "#EFCF8C"), V("#FFC9A0", "#F3A473"), "#1A785A14", Shadow("#20000000")),
+                _ => ("#E9EEF5", "#0D1218", V("#10161F", "#0B1016"), V("#2B1014", "#1A090C"), "#26000000", (IEffect?)null),
+            };
+            var digit = Ui.B(Color.Parse(ink));
+            _freqBig.DigitBrush = digit; _freqBig.StepBrush = digit; _freqUnit.Foreground = digit;
+            _freqBig.DigitEffect = effect;
+            _freqPanel!.SetLook(digit, Ui.B(Color.Parse(paper)), bg, bgTx, Color.Parse(raster), effect);
         }
 
-        /// <summary>Frequenz im Bernstein-Feld (nur wenn gewählt).</summary>
-        private void ShowFreqBig(Rtty.Rig.IRig r)
+        private const string NoFreq = "-.---.---";
+        private Rtty.Rig.IRig? _linkSeen;
+        /// <summary>„Trennen“ gedrückt: sofort OFFLINE statt CONNECTING.</summary>
+        private bool _linkOff, _linkWasReady;
+        private DateTime _linkSince, _lcdTxStart, _lcdTxLast;
+
+        /// <summary>
+        /// Display: OFFLINE, CONNECTING (die ersten Sekunden eines Verbindungsversuchs), Empfang oder Senden. Antwortet das Gerät
+        /// nicht (aus, falsche Schnittstelle), steht danach OFFLINE; das Programm versucht es im Hintergrund weiter.
+        /// </summary>
+        private void ShowLcd()
         {
-            if (_s.FreqLook <= 0) return;
+            if (_freqPanel == null) return;
+            var r = _st.Rig;
+            var now = DateTime.UtcNow;
+            bool ready = r.Ready, audio = r is Rtty.Rig.AudioOnlyRig, tx = r.Trx || _st.Transmitting;
+            if (!ReferenceEquals(r, _linkSeen) || (_linkWasReady && !ready)) _linkSince = now;
+            _linkSeen = r; _linkWasReady = ready;
+            double wait = (now - _linkSince).TotalSeconds;
+            var mode = ready ? (tx ? LcdMode.Tx : LcdMode.Rx) : !_linkOff && wait < 8 ? LcdMode.Connecting : LcdMode.Offline;
             long hz = r.FreqA;
-            _freqBig.Show(hz, hz > 0 ? hz.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.') : "-.---.---");
-            _freqBig.DigitBrush = hz > 0 ? _freqDigit : _freqUnit.Foreground ?? _freqDigit;
-            _freqBig.CanTune = hz > 0 && r.Ready && !r.Trx && r is not Rtty.Rig.AudioOnlyRig;
+            if (ready) _freqBig.Show(hz, hz > 0 ? hz.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.') : NoFreq);
+            _freqBig.CanTune = hz > 0 && ready && !tx && !audio;
+
+            var (link, port, rate) = _s.Link switch
+            {
+                Rtty.Settings.CatLink.Rigctld => ("RIGCTL", "TCP", _s.RigctldPort.ToString(CultureInfo.InvariantCulture)),
+                Rtty.Settings.CatLink.None => ("AUDIO", "USB", "AUDIO"),
+                _ => ("CAT", _s.CatPort.ToUpperInvariant(), _s.CatBaud.ToString(CultureInfo.InvariantCulture) + " BD"),
+            };
+            string b1 = "FT-991A", b2 = port, b3 = rate, b4 = "";
+            int progress = 0;
+            if (mode == LcdMode.Tx)
+            {
+                if ((now - _lcdTxLast).TotalSeconds > 3) _lcdTxStart = now;   // kurze Pausen zählen zur selben Sendung
+                _lcdTxLast = now;
+                var el = now - _lcdTxStart;
+                b1 = "ON AIR";
+                b2 = double.IsNaN(r.TxPowerW) ? "" : $"{r.TxPowerW:0} W";
+                b3 = double.IsNaN(r.TxSwr) || r.TxSwr < 1 ? "" : "SWR " + r.TxSwr.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
+                b4 = $"{(int)el.TotalMinutes:00}:{el.Seconds:00}";
+            }
+            else if (mode == LcdMode.Rx)
+            {
+                long st = _freqBig.TuneStep;
+                b4 = st <= 0 || audio ? "" : st >= 1_000_000 ? $"STEP {st / 1_000_000} MHz" : st >= 1000 ? $"STEP {st / 1000} kHz" : $"STEP {st} Hz";
+            }
+            else if (mode == LcdMode.Offline) b4 = "--- Hz";
+            else progress = (int)(wait / 0.5) % 20;
+            _freqCard.BorderBrush = mode == LcdMode.Tx ? Ui.B(Color.FromRgb(0xFF, 0x4D, 0x3D)) : Ui.B(Ui.Border);
+            _freqPanel.Show(new LcdState(mode, link, audio ? "RTTY" : r.ModeName, _s.Reverse, PrettyBand(Rtty.Logging.Adif.Band(hz)), b1, b2, b3, b4, progress));
         }
 
         /// <summary>S-Meter: beim Empfang die Signalstärke (SM0), beim Senden Leistung, SWR und ALC (RM5, RM6, RM4).</summary>

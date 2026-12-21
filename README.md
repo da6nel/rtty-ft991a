@@ -1,15 +1,25 @@
 # RTTY · FT-991A Edition · DA6NEL
 
-**Version 1.1.0 · Windows 10/11 · ohne Installation**
+**Version 1.2.0 · Windows 10/11 · ohne Installation**
 
 RTTY-Programm für den **Yaesu FT-991A**: drei Decoder mit Abstimmung pro Zeichen, AFSK in DATA-LSB, CAT-Steuerung,
 Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload, DX-Cluster-Spots im Wasserfall,
-Frequenzanzeige und S-Meter im Bernstein-Stil und Stationsdaten der Gegenstation von QRZ.com.
+Funkgeräte-Display und S-Meter im Bernstein-Stil, Stationsdaten der Gegenstation von QRZ.com und
+**WWA-Alarm** für den World Wide Award im Januar 2027.
 
 > **Original:** [IonoTTY](https://github.com/ok2zaw/IonoTTY) von **OK2ZAW** (GPL-3.0).
 > **Bearbeitet und erweitert von DA6NEL** (Daniel Gappel). Einzelheiten unter [Herkunft und Bearbeitung](#herkunft-und-bearbeitung).
 
 ![Hauptfenster](docs/bilder/hauptfenster.png)
+
+## Neu in 1.2.0
+
+* **WWA-Alarm** für den [World Wide Award](https://hamaward.cloud/wwa) (01.–31.01.2027): zeigt, welche der 96
+  Sonderstationen gerade in RTTY gemeldet werden und heute auf dem Band noch fehlen. Ein Klick stellt sie ein.
+* **Frequenzfeld als Funkgeräte-Display** wie in CWKey FT-991A Edition 0.9.11: OFFLINE, CONNECTING, Empfang und
+  ON AIR mit Leistung, SWR und Sendezeit.
+
+![Display: getrennt, beim Verbinden, Empfang, Senden](docs/bilder/display-zustand.png)
 
 ## Download
 
@@ -45,9 +55,11 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
   Ein Klick auf das Rufzeichen stimmt ab. Unten rechts im Wasserfall steht der Zustand der Verbindung.
 * **RTTY-Bandplan** (IARU Region 1): die Bandkachel zeigt, ob man im RTTY-Bereich ist.
 
-**Anzeige** (neu in 1.1, wie CWKey FT-991A Edition 0.9.10, einstellbar unter **⚙ › Anzeige**)
-* **Frequenzanzeige** wahlweise wie bisher, als **Bernstein-LCD** (voreingestellt), **Bernstein-VFD** (glühend) oder
-  **Hell-LCD**. Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), das Mausrad neben den Ziffern stimmt
+**Anzeige** (wie CWKey FT-991A Edition 0.9.11, einstellbar unter **⚙ › Anzeige**)
+* **Frequenzfeld als Funkgeräte-Display** (neu in 1.2) in vier Stilen: **Nacht-Glas**, **Bernstein-LCD**
+  (voreingestellt), **Bernstein-VFD** (glühend) und **Hell-LCD**. Oben Anzeigefelder für CAT, RX, TX, Betriebsart, REV
+  und Band, unten Schnittstelle und Abstimmschritt. Ohne Verbindung steht dort **OFFLINE**, beim Verbinden
+  **CONNECTING**. Beim Senden wird die Beleuchtung rötlich und zeigt **ON AIR, Leistung, SWR und Sendezeit**. Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), das Mausrad neben den Ziffern stimmt
   in diesem Schritt ab, über einer Ziffer in genau dieser Stelle. Rechtsklick rundet ab dort (3.591.270 → 3.591.000).
 * **S-Meter** neben der Frequenz, oben und unten bündig mit dem Frequenzfeld: **Zeiger** (hinterleuchtetes
   Bernstein-Instrument, voreingestellt), **LCD-Segmente**, **Nacht-Glas** oder aus. Empfang: S-Stufe vom FT-991A (SM0).
@@ -81,6 +93,8 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
 * Liste bearbeiten, von der Teamseite einfügen, weitere Aktionen per „Neue Aktion (Kopie)“. Dateien liegen in
   `%APPDATA%\RTTY-FT991A\Aktionen`.
 
+![WWA-Stationsliste](docs/bilder/wwa-liste.png)
+
 **Sonstiges**
 * CAT direkt über COM oder Hamlib `rigctld`, Rig-Leiste (Filter, NB, DNR, Notch, ATT, IPO, Leistung, TUNE).
   **Trennen** gibt den COM-Port frei und hält Audio, Wasserfall und Decoder an, **Verbinden** startet alles wieder.
@@ -113,10 +127,10 @@ Belegt CWKey oder ein anderes Programm den COM-Port schon, „Hamlib rigctld“ 
 |---|---|
 | Klick in den Wasserfall | Mark auf das Signal (Space 170 Hz darüber) |
 | Mausrad im Wasserfall / Ziehen | Zoom / verschieben, Doppelklick zentriert |
-| Klick auf eine Ziffer der Frequenz | Abstimmschritt dorthin (Bernstein-Stile) |
+| Klick auf eine Ziffer der Frequenz | Abstimmschritt dorthin |
 | Mausrad über einer Ziffer / daneben | in dieser Stelle / im gewählten Schritt abstimmen |
 | Rechtsklick auf eine Ziffer | ab dieser Stelle runden |
-| Mausrad auf der Frequenz (wie bisher) | ±10 Hz, mit Umschalt ±100 Hz |
+| Klick auf die WWA-Alarmleiste | Frequenz und Rufzeichen der Station übernehmen |
 | Text eingeben + Enter | senden |
 | F1–F8 | Makros der aktuellen Ebene |
 | Umschalt + F1 | CQ-Automatik an/aus |
@@ -148,6 +162,10 @@ einzelne Bereiche verkleinert oder ausgeblendet, damit der dekodierte Text lesba
 
 ![Einstellungen › Anzeige](docs/bilder/anzeige.png)
 
+Die vier Stile des Displays:
+
+![Nacht-Glas, Bernstein-LCD, Bernstein-VFD, Hell-LCD](docs/bilder/frequenzanzeige.png)
+
 ## Herkunft und Bearbeitung
 
 ![Info-Fenster](docs/bilder/info.png)
@@ -158,8 +176,8 @@ Dieses Programm ist eine **bearbeitete Fassung** freier Software:
   <https://github.com/ok2zaw/IonoTTY>. Quelltext in `native/ionotty` (Stand `0a80f60`).
 * **IonoSpotter** von **OK1HRA**: Teile des Decoderkerns in IonoTTY. GPL-3.0.
 * **DeepRTTY** von **e04**: neuronales Netz und Gewichte. MIT-Lizenz.
-* **CWKey FT-991A Edition 0.9.9/0.9.10** (IZ0JNY, IC8TEM, DA6NEL): CAT FT-991A, rigctld, Lizenzwächter, Makros, Contest,
-  Logbuch, Design, Frequenzanzeige und S-Meter im Bernstein-Stil, QRZ.com-Abfrage. GPL-3.0. <https://github.com/da6nel/cwkey-ft991a>
+* **CWKey FT-991A Edition 0.9.9–0.9.11** (IZ0JNY, IC8TEM, DA6NEL): CAT FT-991A, rigctld, Lizenzwächter, Makros, Contest,
+  Logbuch, Design, Funkgeräte-Display und S-Meter, QRZ.com-Abfrage, WWA-Aktion. GPL-3.0. <https://github.com/da6nel/cwkey-ft991a>
 
 **Bearbeitet von DA6NEL (2026).** Neu bzw. geändert: Abstimmung der drei Decoder pro Zeichen, Kontextkorrektur,
 Oberfläche in C#/Avalonia, Wasserfall mit Baudot-Bits, QSO-Assistent mit Auto-Ausfüllen, DX-Cluster, Bandplan,
@@ -192,7 +210,8 @@ cmake -S native -B build-win -DCMAKE_TOOLCHAIN_FILE=$PWD/native/mingw-w64.cmake 
 dotnet publish src/Rtty.App -c Release -r win-x64 -p:RttyEngDir=build-win
 ```
 
-GitHub Actions baut bei jedem Push die zip-Datei (`.github/workflows/build.yml`).
+GitHub Actions baut bei jedem Push die zip-Datei (`.github/workflows/build.yml`). Alte Testversionen räumt der
+Workflow „Aufräumen“ weg (`.github/workflows/aufraeumen.yml`, nur von Hand: Actions › Aufräumen › Run workflow).
 
 ## Lizenz
 

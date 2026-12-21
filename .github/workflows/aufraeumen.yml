@@ -1,0 +1,59 @@
+name: Aufräumen
+
+# Nur von Hand: Actions › „Aufräumen“ › „Run workflow“.
+# Ohne JA wird nur angezeigt, was gelöscht würde. Mit JA werden gelöscht:
+#  - alle Testversionen (Vorabversionen) samt Tag, auf Wunsch auch ältere Vollversionen
+#  - Arbeitszweige claude/…, deren Inhalt vollständig im Standardzweig steckt
+# Die aktuelle Vollversion (Latest) und der Standardzweig bleiben immer.
+on:
+  workflow_dispatch:
+    inputs:
+      bestaetigen:
+        description: "JA = wirklich löschen (leer = nur anzeigen)"
+        required: false
+        default: ""
+      vollversionen:
+        description: "Auch ältere Vollversionen löschen"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  aufraeumen:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STANDARD: ${{ github.event.repository.default_branch }}
+          JA: ${{ inputs.bestaetigen }}
+          ALT: ${{ inputs.vollversionen }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$REPO/releases/latest" -q .tag_name)
+          test -n "$latest"
+          echo "Bleibt: $latest und Zweig $STANDARD"
+          fehler=0
+          weg() {   # weg <Text> <Befehl …>
+            local was=$1; shift
+            if [ "$JA" != "JA" ]; then echo "würde löschen: $was"; return; fi
+            if "$@" >/dev/null; then echo "gelöscht: $was"; else echo "FEHLER: $was"; fehler=1; fi
+          }
+          rel=$(gh api "repos/$REPO/releases?per_page=100" --paginate -q '.[] | select(.draft | not) | [.tag_name, .prerelease] | @tsv')
+          while IFS=$'\t' read -r tag pre; do
+            if [ -z "$tag" ] || [ "$tag" = "$latest" ]; then continue; fi
+            if [ "$pre" = "true" ]; then weg "Testversion $tag" gh release delete "$tag" --yes --cleanup-tag -R "$REPO"
+            elif [ "$ALT" = "true" ]; then weg "Vollversion $tag" gh release delete "$tag" --yes --cleanup-tag -R "$REPO"
+            else echo "bleibt: Vollversion $tag"; fi
+          done <<< "$rel"
+          zweige=$(gh api "repos/$REPO/branches?per_page=100" --paginate -q '.[] | select(.protected | not) | .name')
+          while read -r b; do
+            if [ -z "$b" ] || [ "$b" = "$STANDARD" ]; then continue; fi
+            case "$b" in claude/*) ;; *) echo "bleibt: Zweig $b"; continue ;; esac
+            neu=$(gh api "repos/$REPO/compare/$STANDARD...$b" -q .ahead_by)
+            if [ "$neu" = "0" ]; then weg "Zweig $b" gh api -X DELETE "repos/$REPO/git/refs/heads/$b"
+            else echo "bleibt: Zweig $b ($neu Änderungen fehlen im Standardzweig)"; fi
+          done <<< "$zweige"
+          exit $fehler

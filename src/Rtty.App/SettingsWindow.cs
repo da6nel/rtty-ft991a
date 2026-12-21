@@ -150,12 +150,12 @@ namespace Rtty.App
                 ("", _cExNr), ("", _cExZone), ("CQ-Zone", _cZone), ("", _cExTime), ("Zusätzlich senden", _cText), ("Teile erhalten", _cRcvd),
                 ("", Hint("Ein neuer Contest (neue Datei, Nummer 001) beginnt im Contest-Logbuch mit „Neuer Contest“. Contest-Betrieb: Makro-Ebene 3 (Strg + 3).")));
 
-            // ---- Anzeige: Frequenzanzeige und S-Meter wie in CWKey 0.9.10, wirkt sofort nach „Speichern“
-            _freqLook = new ComboBox { ItemsSource = new[] { "Wie bisher (Nacht-Glas)", "Bernstein-LCD", "Bernstein-VFD (glühend)", "Hell-LCD" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.FreqLook, 0, 3) };
+            // ---- Anzeige: Frequenzanzeige und S-Meter wie in CWKey 0.9.11, wirkt sofort nach „Speichern“
+            _freqLook = new ComboBox { ItemsSource = new[] { "Nacht-Glas", "Bernstein-LCD", "Bernstein-VFD (glühend)", "Hell-LCD" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.FreqLook, 0, 3) };
             _meterLook = new ComboBox { ItemsSource = new[] { "Kein S-Meter (wie bisher)", "Zeiger (hinterleuchtetes Instrument)", "LCD (Segmente)", "Nacht-Glas (Zeiger)" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.MeterLook, 0, 3) };
             var display = Form(
                 ("Frequenzanzeige", _freqLook),
-                ("", Hint("Bernstein-LCD, -VFD und Hell-LCD: Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), Mausrad neben den Ziffern stimmt in diesem Schritt ab, Mausrad über einer Ziffer in genau dieser Stelle. Rechtsklick auf eine Ziffer rundet ab dort (3.591.270 → 3.591.000).")),
+                ("", Hint("Funkgeräte-Display mit Anzeigefeldern für CAT, RX, TX, Betriebsart und Band; ohne Verbindung OFFLINE, beim Senden ON AIR mit Leistung, SWR und Sendezeit. Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), Mausrad neben den Ziffern stimmt in diesem Schritt ab, Mausrad über einer Ziffer in genau dieser Stelle. Rechtsklick auf eine Ziffer rundet ab dort (3.591.270 → 3.591.000).")),
                 ("S-Meter", _meterLook),
                 ("", Hint("Neben der Frequenz. In schmaleren Fenstern wird es kleiner, unter etwa 1430 px Breite blendet es sich aus, damit oben rechts alles erreichbar bleibt. Empfang: S-Stufe und ≈ dBm vom FT-991A (SM0). Senden: Leistung, SWR und ALC (RM5, RM6, RM4). Ohne CAT (nur Audio) bleibt der Zeiger in Ruhe.")));
 
