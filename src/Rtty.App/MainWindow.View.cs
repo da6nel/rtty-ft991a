@@ -61,6 +61,8 @@ namespace Rtty.App
             {
                 RememberBounds();
                 _beforeFull = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+                // erst „normal“: sonst holt Windows das Vollbild nach dem Minimieren nur in der Größe „maximiert“ zurück
+                if (_beforeFull == WindowState.Maximized) WindowState = WindowState.Normal;
                 _full = true;
                 WindowState = WindowState.FullScreen;
             }
