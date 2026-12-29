@@ -47,6 +47,8 @@ Get-Content "$cfg\rtty-log.txt"
 if (Select-String -Path "$cfg\rtty-log.txt" -Pattern 'FEHL' -CaseSensitive -Quiet) { throw 'Fehler im Protokoll' }
 Get-Content "$cfg\settings.json" | Select-String 'Win[WHXY]|FullScreen'
 
+& "$PSScriptRoot\fenster-pruefen.ps1" -Exe $l.TargetPath
+
 Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
 for ($i = 0; $i -lt 20 -and (Test-Path $l.TargetPath); $i++) { Start-Sleep 1 }
 if (Test-Path $l.TargetPath) { throw 'Programm wurde nicht entfernt' }

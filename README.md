@@ -1,6 +1,6 @@
 # RTTY · FT-991A Edition · DA6NEL
 
-**Version 1.3.0 · Windows 10/11 · mit Setup oder ohne Installation**
+**Version 1.3.1 · Windows 10/11 · mit Setup oder ohne Installation**
 
 RTTY-Programm für den **Yaesu FT-991A**: drei Decoder mit Abstimmung pro Zeichen, AFSK in DATA-LSB, CAT-Steuerung,
 Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload, DX-Cluster-Spots im Wasserfall,

@@ -78,8 +78,10 @@ namespace Rtty.App
         private void OnWindowState(WindowState old, WindowState now)
         {
             if (!_full || now is WindowState.FullScreen or WindowState.Minimized) return;
-            // aus der Windows-Leiste zurückgeholt: wieder Vollbild
-            if (old == WindowState.Minimized) { Dispatcher.UIThread.Post(() => { if (_full) WindowState = WindowState.FullScreen; }); return; }
+            // Aus der Windows-Leiste zurückgeholt: wieder Vollbild. Avalonia meldet „normal“ aber auch kurz während des
+            // Minimierens. Würde dann auf Vollbild geschaltet, zeichnet das Fenster nach dem Zurückholen nichts mehr neu;
+            // deshalb erst nachsehen, ob es wirklich wieder offen ist.
+            if (old == WindowState.Minimized) { Dispatcher.UIThread.Post(() => { if (_full && WindowState != WindowState.Minimized) WindowState = WindowState.FullScreen; }); return; }
             // Windows hat das Vollbild selbst beendet (z. B. Win + Pfeil)
             _full = false;
             UpdateFullButtons();
