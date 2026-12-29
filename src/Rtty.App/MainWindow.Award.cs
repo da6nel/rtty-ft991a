@@ -141,13 +141,14 @@ namespace Rtty.App
             bool bar = AwardBarVisible(now);
             _awardBar.IsVisible = bar;
             bool alarm = AwardAlarmOn(now);
-            StartRbn(alarm && _s.AwardRbn);
+            StartRbn(alarm && _s.AwardRbn || DxActive && _s.DxAlertRbn);
             if (!bar && _awardWin == null) return;
 
             if (alarm)
             {
                 // RBN und eigener Cluster: die gemerkten RTTY-Spots der letzten Minuten
-                foreach (var (sp, src) in _awardSpots.Recent(now - AwardMaxAge)) AwardSpot(sp.Call, sp.FrequencyHz, sp.Utc, src);
+                foreach (var (sp, src) in _awardSpots.Recent(now - AwardMaxAge))
+                    if (src != "RBN" || _s.AwardRbn) AwardSpot(sp.Call, sp.FrequencyHz, sp.Utc, src);
                 // selbst gehört: Rufzeichen der Liste im Text der Gegenstationen
                 if (_awardHeard.Length > 0 && _st.Rig.FreqA > 0)
                 {

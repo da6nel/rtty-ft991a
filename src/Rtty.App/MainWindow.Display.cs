@@ -37,6 +37,14 @@ namespace Rtty.App
             return _meterCard;
         }
 
+        /// <summary>Vorschau aus ⚙ › Anzeige (Frequenzanzeige, S-Meter), solange dort noch nicht gespeichert ist.</summary>
+        private (int freq, int meter)? _look;
+        private int FreqLookNow => Math.Clamp(_look?.freq ?? _s.FreqLook, 0, 3);
+        private int MeterLookNow => Math.Clamp(_look?.meter ?? _s.MeterLook, 0, 4);
+
+        /// <summary>S-Meter-Auswahl aus den Einstellungen (0 = keins) → Aussehen.</summary>
+        internal static MeterLook MeterOf(int choice) => choice switch { 1 => MeterLook.Zeiger, 2 => MeterLook.Lcd, 4 => MeterLook.Flach, _ => MeterLook.Standard };
+
         /// <summary>Stil von Frequenzanzeige und S-Meter aus den Einstellungen übernehmen (sofort, ohne Neustart).</summary>
         private void ApplyLooks()
         {
@@ -49,9 +57,8 @@ namespace Rtty.App
                 _freqHost.Child = _freqPanel;
                 ToolTip.SetTip(_freqCard, "Klick auf eine Ziffer: Abstimmschritt (Strich). Mausrad über einer Ziffer: in dieser Stelle, daneben: im gewählten Schritt. Rechtsklick auf eine Ziffer: ab dort runden");
             }
-            ApplyFreqLook((FreqLook)Math.Clamp(_s.FreqLook, 0, 3));
-            int ml = Math.Clamp(_s.MeterLook, 0, 3);
-            _sMeter.Look = ml switch { 1 => MeterLook.Zeiger, 2 => MeterLook.Lcd, _ => MeterLook.Standard };
+            ApplyFreqLook((FreqLook)FreqLookNow);
+            _sMeter.Look = MeterOf(MeterLookNow);
             FitMeter();
             Avalonia.Threading.Dispatcher.UIThread.Post(FitMeter, Avalonia.Threading.DispatcherPriority.Background);   // nach dem Layout erneut
             UpdateRig();
@@ -65,7 +72,7 @@ namespace Rtty.App
         private void FitMeter()
         {
             if (_meterCard == null) return;
-            bool want = Math.Clamp(_s.MeterLook, 0, 3) > 0;
+            bool want = MeterLookNow > 0;
             // Breite der Kopfzeile selbst (die Fenstergröße kommt bei Vollbild nicht zuverlässig an); vor dem ersten Layout: Fenster − 16
             double hw = _headerGrid != null && _headerGrid.Bounds.Width > 0 ? _headerGrid.Bounds.Width : (ClientSize.Width > 0 ? ClientSize.Width : Width) - 16;
             // feste Kacheln 1086; rechts mindestens 175 für Verbinden, Logbuch und ⚙ (der Name kürzt sich); 8 Abstand
@@ -93,8 +100,8 @@ namespace Rtty.App
             _meterBox.Margin = new Thickness(0, top - inset * scale - 1, 0, 0);   // − 1: Rahmen der Karte
         }
 
-        /// <summary>Farben, Hintergrund und Schatten des Displays; Größen bleiben gleich, damit nichts springt.</summary>
-        private void ApplyFreqLook(FreqLook look)
+        /// <summary>Farben des Displays: Zeichen, Schrift in hervorgehobenen Feldern, Hintergrund beim Empfang und beim Senden, Raster, Schatten/Glühen.</summary>
+        private static (string ink, string paper, IBrush bg, IBrush bgTx, string raster, IEffect? effect) LookColors(FreqLook look)
         {
             static IBrush V(string top, string bottom) => new LinearGradientBrush
             {
@@ -103,18 +110,32 @@ namespace Rtty.App
             };
             static IEffect Shadow(string c) => new DropShadowEffect { OffsetX = 1, OffsetY = 1.5, BlurRadius = 0, Color = Color.Parse(c), Opacity = 1 };
             static IEffect Glow() => new DropShadowEffect { OffsetX = 0, OffsetY = 0, BlurRadius = 9, Color = Color.Parse("#FF9A2E"), Opacity = 0.8 };
-            // Farbe der Zeichen, Schrift in hervorgehobenen Feldern, Hintergrund beim Empfang und beim Senden, Raster, Schatten/Glühen
-            var (ink, paper, bg, bgTx, raster, effect) = look switch
+            return look switch
             {
-                FreqLook.BernsteinLcd => ("#2A1604", "#F0993A", V("#F7A94C", "#E58322"), V("#FF8D4A", "#DF5A22"), "#1F783C00", Shadow("#2A000000")),
+                FreqLook.BernsteinLcd => ("#2A1604", "#F0993A", V("#F4B458", "#D57419"), V("#FF8D4A", "#DF5A22"), "#1F783C00", Shadow("#2A000000")),
                 FreqLook.BernsteinVfd => ("#FFB862", "#0C0805", V("#0C0805", "#120B06"), V("#260803", "#180502"), "#2C000000", Glow()),
                 FreqLook.HellLcd => ("#151008", "#F4D9A0", V("#F8E3B4", "#EFCF8C"), V("#FFC9A0", "#F3A473"), "#1A785A14", Shadow("#20000000")),
                 _ => ("#E9EEF5", "#0D1218", V("#10161F", "#0B1016"), V("#2B1014", "#1A090C"), "#26000000", (IEffect?)null),
             };
+        }
+
+        /// <summary>Flachinstrument in den Farben der Frequenzanzeige, damit beide wie aus einem Gerät aussehen.</summary>
+        internal static void ColorMeter(SMeter m, FreqLook look)
+        {
+            var c = LookColors(look);
+            m.SetDisplay(Ui.B(Color.Parse(c.ink)), c.bg, c.bgTx, Color.Parse(c.raster), look is FreqLook.BernsteinLcd or FreqLook.HellLcd, look == FreqLook.BernsteinLcd);
+        }
+
+        /// <summary>Farben, Hintergrund und Schatten des Displays; Größen bleiben gleich, damit nichts springt.</summary>
+        private void ApplyFreqLook(FreqLook look)
+        {
+            var (ink, paper, bg, bgTx, raster, effect) = LookColors(look);
             var digit = Ui.B(Color.Parse(ink));
             _freqBig.DigitBrush = digit; _freqBig.StepBrush = digit; _freqUnit.Foreground = digit;
             _freqBig.DigitEffect = effect;
             _freqPanel!.SetLook(digit, Ui.B(Color.Parse(paper)), bg, bgTx, Color.Parse(raster), effect);
+            _freqPanel.Lit = look == FreqLook.BernsteinLcd;   // beleuchtet wie das Zeigerinstrument
+            ColorMeter(_sMeter, look);
         }
 
         private const string NoFreq = "-.---.---";

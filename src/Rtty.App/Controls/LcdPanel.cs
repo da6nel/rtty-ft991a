@@ -35,17 +35,20 @@ namespace Rtty.App.Controls
         {
             public Color Color;
             public Raster() { IsHitTestVisible = false; }
-            public override void Render(DrawingContext ctx)
-            {
-                var top = TopLevel.GetTopLevel(this);
-                double scale = top?.RenderScaling ?? 1;
-                if (top != null && this.TransformToVisual(top) is { } m) scale *= m.M11;
-                if (scale <= 0) return;
-                double px = 1 / scale, step = Math.Max(2, Math.Round(2 * scale)) * px;
-                var b = new SolidColorBrush(Color);
-                for (double y = 0; y < Bounds.Height; y += step) ctx.FillRectangle(b, new Rect(0, y, Bounds.Width, px));
-                for (double x = 0; x < Bounds.Width; x += step) ctx.FillRectangle(b, new Rect(x, 0, px, Bounds.Height));
-            }
+            public override void Render(DrawingContext ctx) => DrawRaster(ctx, this, new Rect(Bounds.Size), Color);
+        }
+
+        /// <summary>Raster in ein Rechteck von <paramref name="on"/> zeichnen (auch für das S-Meter „Flachinstrument“).</summary>
+        internal static void DrawRaster(DrawingContext ctx, Control on, Rect r, Color color)
+        {
+            var top = TopLevel.GetTopLevel(on);
+            double scale = top?.RenderScaling ?? 1;
+            if (top != null && on.TransformToVisual(top) is { } m) scale *= m.M11;
+            if (scale <= 0) return;
+            double px = 1 / scale, step = Math.Max(2, Math.Round(2 * scale)) * px;
+            var b = new SolidColorBrush(color);
+            for (double y = r.Y; y < r.Bottom; y += step) ctx.FillRectangle(b, new Rect(r.X, y, r.Width, px));
+            for (double x = r.X; x < r.Right; x += step) ctx.FillRectangle(b, new Rect(x, r.Y, px, r.Height));
         }
 
         private readonly LcdTag[] _top = new LcdTag[6];
@@ -60,6 +63,16 @@ namespace Rtty.App.Controls
         private readonly Control _freq;
         private IBrush _i = Brushes.White, _paper = Brushes.Black, _bg = Brushes.Transparent, _bgTx = Brushes.Transparent;
         private LcdState? _shown;
+        private readonly Lamp _lamp = new();
+
+        /// <summary>Hinterleuchtung wie beim S-Meter-Zeigerinstrument: zwei Lampen oben, dazu ein Glanz auf dem Glas.</summary>
+        private sealed class Lamp : Control
+        {
+            public bool On;
+            public Lamp() { IsHitTestVisible = false; }
+            public override void Render(DrawingContext ctx) { if (On) SMeter.DrawLamps(ctx, new Rect(Bounds.Size)); }
+        }
+        public bool Lit { set { _lamp.On = value; _lamp.InvalidateVisual(); } }
 
         public LcdPanel(Control freqRow)
         {
@@ -76,7 +89,7 @@ namespace Rtty.App.Controls
             BorderBrush = new SolidColorBrush(Color.Parse("#50000000")); BoxShadow = BoxShadows.Parse("inset 0 3 4 0 #66000000");
             _ink.Children.Add(_topRow); _ink.Children.Add(_word); _ink.Children.Add(_freq); _ink.Children.Add(_rule); _ink.Children.Add(_botRow); _ink.Children.Add(_blocks);
             var all = new Grid();
-            all.Children.Add(_ink); all.Children.Add(_raster);
+            all.Children.Add(_lamp); all.Children.Add(_ink); all.Children.Add(_raster);
             Child = all;
         }
 

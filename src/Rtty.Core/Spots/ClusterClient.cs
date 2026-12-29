@@ -18,6 +18,32 @@ namespace Rtty.Spots
     /// <summary>Uno spot del DX cluster.</summary>
     public sealed record ClusterSpot(long FrequencyHz, string Call, string Spotter, string Comment, DateTime Utc);
 
+    /// <summary>Bekannte DX-Cluster für die Auswahl in ⚙ › Logbuch.</summary>
+    public sealed record ClusterPreset(string Title, string Host, int Port, string Command)
+    {
+        /// <summary>DX Spider: RTTY-Skimmer-Spots (RBN) sind dort ab Werk aus und kommen erst nach diesem Befehl.</summary>
+        private const string RttySkimmer = "set/skimmer rtty";
+        public static readonly ClusterPreset Default = new("G6NHU-2 (England)", "dxspider.co.uk", 7300, RttySkimmer);
+        public static readonly ClusterPreset Log4Om = new("Log4OM auf diesem PC", "127.0.0.1", 7373, "");
+        public static readonly ClusterPreset[] All = { Default, new("DA0BCC-7 (München)", "dx.da0bcc.de", 7300, RttySkimmer), Log4Om };
+
+        public static ClusterPreset? Find(string host, int port) =>
+            All.FirstOrDefault(p => p.Port == port && string.Equals(p.Host, (host ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Antwortet unter der Adresse etwas?</summary>
+        public static async Task<bool> AnswersAsync(string host, int port, int timeoutMs = 2000)
+        {
+            try
+            {
+                using var tcp = new TcpClient();
+                using var t = new CancellationTokenSource(timeoutMs);
+                await tcp.ConnectAsync(host, port, t.Token);
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
     /// <summary>
     /// Cliente telnet di un DX cluster: il server cluster interno di Log4OM (che rimanda gli spot che riceve) o
     /// un qualunque cluster DX Spider/AR-Cluster/CC Cluster. Fa il login con il nominativo, legge le righe
@@ -36,15 +62,20 @@ namespace Rtty.Spots
         public string Host { get; }
         public int Port { get; }
         public string Login { get; }
+        /// <summary>Befehl einige Sekunden nach der Anmeldung (leer = keiner).</summary>
+        public string Command { get; }
         /// <summary>Per quanto tempo uno spot resta valido.</summary>
         public TimeSpan MaxAge { get; set; } = TimeSpan.FromMinutes(20);
         public bool Connected { get; private set; }
         public string Status { get; private set; } = "";
         public event Action<ClusterSpot>? SpotReceived;
 
-        public ClusterClient(string host, int port, string login)
+        /// <summary>Wartezeit auf die Frage nach dem Rufzeichen und danach vor dem Befehl (Tests verkürzen sie).</summary>
+        internal TimeSpan StepWait = TimeSpan.FromSeconds(3);
+
+        public ClusterClient(string host, int port, string login, string command = "")
         {
-            Host = host; Port = port; Login = login;
+            Host = host; Port = port; Login = login; Command = command;
         }
 
         /// <summary>Riconosce una riga «DX de …» (frequenza in kHz).</summary>
@@ -86,8 +117,11 @@ namespace Rtty.Spots
 
         private async Task Loop(CancellationToken ct)
         {
+            // öffentliche Cluster nicht im Sekundentakt anrufen: nach Fehlern oder sofortigem Abwurf die Pause verdoppeln (10 s … 5 min)
+            var pause = TimeSpan.FromSeconds(5);
             while (!ct.IsCancellationRequested)
             {
+                var since = DateTime.UtcNow;
                 try
                 {
                     using var tcp = new TcpClient();
@@ -102,22 +136,33 @@ namespace Rtty.Spots
                     using var stream = tcp.GetStream();
                     var buf = new byte[4096];
                     var sb = new StringBuilder();
-                    bool loggedIn = false;
+                    // 0 = Rufzeichen steht noch aus (nach StepWait auch ohne Frage senden), 1 = Befehl steht noch aus, 2 = fertig
+                    int step = 0;
+                    var due = DateTime.UtcNow + StepWait;
+                    Task<int>? readTask = null;
+                    async Task Login1() { await SendLine(stream, Login.Trim().ToUpperInvariant(), ct); step = Command.Length > 0 ? 1 : 2; due = DateTime.UtcNow + StepWait; }
                     while (!ct.IsCancellationRequested)
                     {
-                        var readTask = stream.ReadAsync(buf, ct).AsTask();
-                        // se il cluster non chiede il nominativo entro 3 s, lo si manda lo stesso
-                        if (!loggedIn && await Task.WhenAny(readTask, Task.Delay(3000, ct)) != readTask)
+                        readTask ??= stream.ReadAsync(buf, ct).AsTask();
+                        if (step < 2)
                         {
-                            await SendLogin(stream, ct); loggedIn = true;
+                            var left = due - DateTime.UtcNow;
+                            if (left > TimeSpan.Zero) await Task.WhenAny(readTask, Task.Delay(left, ct));
+                            if (DateTime.UtcNow >= due)
+                            {
+                                if (step == 0) await Login1();
+                                else { await SendLine(stream, Command, ct); step = 2; }
+                            }
+                            if (!readTask.IsCompleted) continue;
                         }
                         int n = await readTask;
+                        readTask = null;
                         if (n <= 0) break;
                         sb.Append(Encoding.Latin1.GetString(buf, 0, n));
                         string text = sb.ToString();
-                        if (!loggedIn && Regex.IsMatch(text, @"(login|call|callsign|nominativo)\s*:?\s*$", RegexOptions.IgnoreCase))
+                        if (step == 0 && Regex.IsMatch(text, @"(login|call|callsign|nominativo)\s*:?\s*$", RegexOptions.IgnoreCase))
                         {
-                            await SendLogin(stream, ct); loggedIn = true; sb.Clear(); continue;
+                            await Login1(); sb.Clear(); continue;
                         }
                         int nl;
                         while ((nl = text.IndexOf('\n')) >= 0)
@@ -132,16 +177,16 @@ namespace Rtty.Spots
                 catch (OperationCanceledException) { break; }
                 catch (Exception ex) { Status = $"{Host}:{Port} nicht erreichbar ({ex.Message})"; }
                 Connected = false;
-                try { await Task.Delay(10000, ct); } catch { break; }
+                pause = DateTime.UtcNow - since > TimeSpan.FromMinutes(2) ? TimeSpan.FromSeconds(10) : TimeSpan.FromSeconds(Math.Min(300, pause.TotalSeconds * 2));
+                try { await Task.Delay(pause, ct); } catch { break; }
             }
             Connected = false;
         }
 
-        private async Task SendLogin(NetworkStream s, CancellationToken ct)
+        private static async Task SendLine(NetworkStream s, string line, CancellationToken ct)
         {
-            if (string.IsNullOrWhiteSpace(Login)) return;
-            byte[] b = Encoding.ASCII.GetBytes(Login.Trim().ToUpperInvariant() + "\r\n");
-            await s.WriteAsync(b, ct);
+            if (line.Length == 0) return;
+            await s.WriteAsync(Encoding.ASCII.GetBytes(line + "\r\n"), ct);
         }
 
         public void Dispose()

@@ -215,7 +215,7 @@ namespace Rtty.App
             log.Click += async (_, _) =>
             {
                 EnsureContest();
-                await new ContestLogWindow(_s, _contest!).ShowDialog(this);
+                await DimFor(new ContestLogWindow(_s, _contest!)).ShowDialog(this);
                 try { _s.Save(); } catch { }
                 _contest = null;
                 EnsureContest();

@@ -87,8 +87,18 @@ namespace Rtty.Settings
 
         /// <summary>Frequenzanzeige (⚙ › Anzeige): 0 = Nacht-Glas, 1 = Bernstein-LCD, 2 = Bernstein-VFD, 3 = Hell-LCD. Voreingestellt Bernstein-LCD (Daniel, 20.12.).</summary>
         public int FreqLook { get; set; } = 1;
-        /// <summary>S-Meter im Kopf (⚙ › Anzeige): 0 = keins (wie bisher), 1 = Zeiger (Bernstein), 2 = LCD-Segmente, 3 = Nacht-Glas. Voreingestellt Zeiger.</summary>
+        /// <summary>S-Meter im Kopf (⚙ › Anzeige): 0 = keins (wie bisher), 1 = Zeiger (Bernstein), 2 = LCD-Segmente, 3 = Nacht-Glas, 4 = Flachinstrument. Voreingestellt Zeiger.</summary>
         public int MeterLook { get; set; } = 1;
+
+        // ---- Fenster: beim nächsten Start wieder so wie verlassen
+        /// <summary>Größe (geräteunabhängig) und Platz (Bildschirmpixel) des normalen Fensters; Breite 0 = noch nichts gemerkt.</summary>
+        public double WinW { get; set; }
+        public double WinH { get; set; }
+        public int WinX { get; set; }
+        public int WinY { get; set; }
+        public bool WinMax { get; set; }
+        /// <summary>Vollbild (F11).</summary>
+        public bool FullScreen { get; set; }
 
         public static List<Macro> DefaultMacros() => new()
         {
@@ -136,10 +146,21 @@ namespace Rtty.Settings
         public string HrdLogCall { get; set; } = "";
         public string HrdLogCode { get; set; } = "";
 
-        // ---- DX-Cluster (wie CWKey: meist der Cluster-Server in Log4OM, sonst DX Spider o. Ä.)
+        // ---- DX-Cluster: öffentlicher Cluster ab Werk, damit Spots auch ohne Log4OM kommen
         public bool ClusterOn { get; set; } = true;
-        public string ClusterHost { get; set; } = "127.0.0.1";
-        public int ClusterPort { get; set; } = 7373;
+        public string ClusterHost { get; set; } = Spots.ClusterPreset.Default.Host;
+        public int ClusterPort { get; set; } = Spots.ClusterPreset.Default.Port;
+        /// <summary>
+        /// Bis 1.2.0 stand hier ab Werk der Cluster-Server in Log4OM (127.0.0.1:7373). Einmal wird geprüft, ob dort etwas
+        /// antwortet; wenn nicht, gilt der öffentliche Cluster. Danach bleibt die Einstellung unangetastet.
+        /// </summary>
+        public bool ClusterLocalChecked { get; set; }
+
+        // ---- DX-Alarm mit eigener Wunschliste (wie CWKey 0.9.12)
+        public bool DxAlertOn { get; set; } = true;
+        public bool DxAlertRbn { get; set; } = true;
+        /// <summary>Eine Station je Zeile: Rufzeichen (auch mit ? und *), dahinter eine Notiz.</summary>
+        public string DxAlertList { get; set; } = "";
 
         // ---- Aktion mit Sonderstationen (z. B. WWA), wie CWKey 0.9.11
         /// <summary>Alarmleiste und Stationsliste.</summary>
@@ -234,7 +255,9 @@ namespace Rtty.Settings
                     LoadInfo = $"Einstellungen geladen ({FilePath}): Frequenzanzeige {s.FreqLook}, S-Meter {s.MeterLook}";
                     return s;
                 }
+                // neu installiert: ohne Rufzeichen anfangen, damit sich niemand unter fremdem Rufzeichen bei Cluster und RBN anmeldet
                 LoadInfo = "Einstellungen: keine Datei, Werkseinstellungen";
+                return new AppSettings { MyCall = "" };
             }
             catch (Exception ex)
             {

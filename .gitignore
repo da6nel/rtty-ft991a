@@ -6,3 +6,5 @@ publish/
 .vs/
 .idea/
 TestResults/
+dist-installer/
+shots/

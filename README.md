@@ -1,6 +1,6 @@
 # RTTY · FT-991A Edition · DA6NEL
 
-**Version 1.2.0 · Windows 10/11 · ohne Installation**
+**Version 1.3.0 · Windows 10/11 · mit Setup oder ohne Installation**
 
 RTTY-Programm für den **Yaesu FT-991A**: drei Decoder mit Abstimmung pro Zeichen, AFSK in DATA-LSB, CAT-Steuerung,
 Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload, DX-Cluster-Spots im Wasserfall,
@@ -11,6 +11,14 @@ Funkgeräte-Display und S-Meter im Bernstein-Stil, Stationsdaten der Gegenstatio
 > **Bearbeitet und erweitert von DA6NEL** (Daniel Gappel). Einzelheiten unter [Herkunft und Bearbeitung](#herkunft-und-bearbeitung).
 
 ![Hauptfenster](docs/bilder/hauptfenster.png)
+
+## Neu in 1.3.0
+
+* **Installationsassistent** mit Desktop-Verknüpfung und neues **Logo**.
+* **S-Meter „Flachinstrument“**, beleuchtetes Bernstein-LCD, Auswahl unter ⚙ › Anzeige sofort zu sehen.
+* **Vollbild** mit F11, Fenstergröße und Platz werden gemerkt.
+* **DX-Cluster ohne Log4OM** voreingestellt, mit den Meldungen der RTTY-Skimmer.
+* **DX-Alarm** mit eigener Wunschliste (Knopf „DX“) und **Hinweis auf neue Versionen**.
 
 ## Neu in 1.2.0
 
@@ -24,7 +32,8 @@ Funkgeräte-Display und S-Meter im Bernstein-Stil, Stationsdaten der Gegenstatio
 ## Download
 
 Die aktuelle Version steht unter **[Releases](https://github.com/da6nel/rtty-ft991a/releases/latest)**:
-`RTTY-FT991A-win-x64.zip` herunterladen, entpacken (z. B. nach `C:\RTTY-FT991A`) und `RTTY-FT991A.exe` starten.
+`RTTY-FT991A-Setup.exe` herunterladen und öffnen. Windows warnt, weil das Setup nicht signiert ist: „Weitere
+Informationen“ › „Trotzdem ausführen“. Ohne Installation: `RTTY-FT991A-win-x64.zip` entpacken und `RTTY-FT991A.exe` starten.
 .NET muss nicht installiert sein.
 
 Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Dokumente\RTTY-FT991A\Contest`.
@@ -51,7 +60,8 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
   bekannten Rufzeichen, Rapporte. Korrigierte Zeichen sind gestrichelt unterstrichen, das Original steht im Tooltip.
 * **Wasserfall** über die ganze Bandbreite (oben → unten), Mausrad-Zoom, ziehbar. Darunter jeder Buchstabe mit
   seinen Baudot-Bits (Start, 5 Daten, Stopp).
-* **DX-Cluster-Spots** als hellblaue ◆-Rufzeichen über dem Signal (Telnet, z. B. Log4OM `127.0.0.1:7373`).
+* **DX-Cluster-Spots** als hellblaue ◆-Rufzeichen über dem Signal (Telnet; voreingestellt G6NHU-2, Auswahl
+  unter ⚙ › Logbuch, auch Log4OM oder eine eigene Adresse).
   Ein Klick auf das Rufzeichen stimmt ab. Unten rechts im Wasserfall steht der Zustand der Verbindung.
 * **RTTY-Bandplan** (IARU Region 1): die Bandkachel zeigt, ob man im RTTY-Bereich ist.
 
@@ -210,7 +220,8 @@ cmake -S native -B build-win -DCMAKE_TOOLCHAIN_FILE=$PWD/native/mingw-w64.cmake 
 dotnet publish src/Rtty.App -c Release -r win-x64 -p:RttyEngDir=build-win
 ```
 
-GitHub Actions baut bei jedem Push die zip-Datei (`.github/workflows/build.yml`). Alte Testversionen räumt der
+Bildschirmfotos ohne Funkgerät: `dotnet run -c Release --project tools/UiShot -- shots`.
+GitHub Actions baut bei jedem Push das Setup und die zip-Datei (`.github/workflows/build.yml`). Alte Testversionen räumt der
 Workflow „Aufräumen“ weg (`.github/workflows/aufraeumen.yml`, nur von Hand: Actions › Aufräumen › Run workflow).
 
 ## Lizenz

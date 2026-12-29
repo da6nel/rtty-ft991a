@@ -29,7 +29,7 @@ namespace Rtty.App
         private void OpenLogbook()
         {
             if (_logbook != null) { _logbook.Activate(); return; }
-            _logbook = new LogbookWindow(_s, MainLog.FilePath, () => { EnsureContest(); _ = new ContestLogWindow(_s, _contest!).ShowDialog(this); }, s => _text.AddInfo("· " + s));
+            _logbook = DimFor(new LogbookWindow(_s, MainLog.FilePath, () => { EnsureContest(); _ = DimFor(new ContestLogWindow(_s, _contest!)).ShowDialog(this); }, s => _text.AddInfo("· " + s)));
             _logbook.Closed += (_, _) => { _logbook = null; UpdateLogDot(); ReloadWorked(); };
             _logbook.Show(this);
         }

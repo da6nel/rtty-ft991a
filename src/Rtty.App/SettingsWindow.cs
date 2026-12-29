@@ -36,6 +36,11 @@ namespace Rtty.App
         private readonly NumericUpDown _cqPause, _cqMax, _cqMin;
         private readonly ComboBox _freqLook, _meterLook;
         private readonly CheckBox _qrzLookup;
+        private readonly ComboBox _clPreset;
+        /// <summary>Seite „Anzeige“ gewählt (true) oder verlassen.</summary>
+        public event Action<bool>? DisplayPage;
+        /// <summary>Andere Frequenzanzeige oder anderes S-Meter gewählt, noch nicht gespeichert.</summary>
+        public event Action<int, int>? LookChanged;
         private readonly TextBox _qrzUser, _qrzPass;
         private static TextBox Theme_Input(string t) => Ui.Input(t, "", 14);
 
@@ -150,13 +155,33 @@ namespace Rtty.App
                 ("", _cExNr), ("", _cExZone), ("CQ-Zone", _cZone), ("", _cExTime), ("Zusätzlich senden", _cText), ("Teile erhalten", _cRcvd),
                 ("", Hint("Ein neuer Contest (neue Datei, Nummer 001) beginnt im Contest-Logbuch mit „Neuer Contest“. Contest-Betrieb: Makro-Ebene 3 (Strg + 3).")));
 
-            // ---- Anzeige: Frequenzanzeige und S-Meter wie in CWKey 0.9.11, wirkt sofort nach „Speichern“
+            // ---- Anzeige: Frequenzanzeige und S-Meter wie in CWKey 0.9.12, sofort zu sehen; „Abbrechen“ stellt zurück
             _freqLook = new ComboBox { ItemsSource = new[] { "Nacht-Glas", "Bernstein-LCD", "Bernstein-VFD (glühend)", "Hell-LCD" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.FreqLook, 0, 3) };
-            _meterLook = new ComboBox { ItemsSource = new[] { "Kein S-Meter (wie bisher)", "Zeiger (hinterleuchtetes Instrument)", "LCD (Segmente)", "Nacht-Glas (Zeiger)" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.MeterLook, 0, 3) };
+            _meterLook = new ComboBox { ItemsSource = new[] { "Kein S-Meter (wie bisher)", "Zeiger (hinterleuchtetes Instrument)", "LCD (Segmente)", "Nacht-Glas (Zeiger)", "Flachinstrument (waagerechte Skala)" }, MinWidth = 300, SelectedIndex = Math.Clamp(s.MeterLook, 0, 4) };
+            // bewegtes Beispiel: bei schmalem Fenster ist das S-Meter im Hauptfenster evtl. ausgeblendet
+            var demoMeter = new Controls.SMeter();
+            var demoNone = Hint("Kein S-Meter neben der Frequenz.");
+            void ShowDemo()
+            {
+                int f = Math.Max(0, _freqLook.SelectedIndex), m = Math.Max(0, _meterLook.SelectedIndex);
+                demoMeter.Look = MainWindow.MeterOf(m);
+                MainWindow.ColorMeter(demoMeter, (Controls.FreqLook)f);
+                demoMeter.IsVisible = m > 0; demoNone.IsVisible = m == 0;
+            }
+            ShowDemo();
+            void LookPicked() { ShowDemo(); LookChanged?.Invoke(Math.Max(0, _freqLook.SelectedIndex), Math.Max(0, _meterLook.SelectedIndex)); }
+            _freqLook.SelectionChanged += (_, _) => LookPicked();
+            _meterLook.SelectionChanged += (_, _) => LookPicked();
+            var began = DateTime.UtcNow;
+            var demo = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            demo.Tick += (_, _) => demoMeter.Set(-80 + 28 * Math.Sin((DateTime.UtcNow - began).TotalSeconds * 1.3));
+            Opened += (_, _) => demo.Start();
+            Closed += (_, _) => demo.Stop();
             var display = Form(
                 ("Frequenzanzeige", _freqLook),
                 ("", Hint("Funkgeräte-Display mit Anzeigefeldern für CAT, RX, TX, Betriebsart und Band; ohne Verbindung OFFLINE, beim Senden ON AIR mit Leistung, SWR und Sendezeit. Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), Mausrad neben den Ziffern stimmt in diesem Schritt ab, Mausrad über einer Ziffer in genau dieser Stelle. Rechtsklick auf eine Ziffer rundet ab dort (3.591.270 → 3.591.000).")),
-                ("S-Meter", _meterLook),
+                ("S-Meter", _meterLook), ("Beispiel", new Panel { Height = 104, Children = { demoMeter, demoNone } }),
+                ("", Hint("Beides ist sofort im Hauptfenster zu sehen. „Speichern“ behält es, „Abbrechen“ stellt den alten Stand wieder her. Das Flachinstrument nimmt die Farben der Frequenzanzeige.")),
                 ("", Hint("Neben der Frequenz. In schmaleren Fenstern wird es kleiner, unter etwa 1430 px Breite blendet es sich aus, damit oben rechts alles erreichbar bleibt. Empfang: S-Stufe und ≈ dBm vom FT-991A (SM0). Senden: Leistung, SWR und ALC (RM5, RM6, RM4). Ohne CAT (nur Audio) bleibt der Zeiger in Ruhe.")));
 
             // ---- Logbuch
@@ -198,8 +223,19 @@ namespace Rtty.App
             _hrdCode = Ui.Input(s.HrdLogCode, "Upload-Code von HRDLog.net", 13); _hrdCode.Width = 380; _hrdCode.PasswordChar = '•';
             StackPanel Line(Control a, Control b) => new() { Orientation = Orientation.Horizontal, Spacing = 8, Children = { a, b } };
             _clOn = Check("DX-Cluster-Spots im Wasserfall zeigen", s.ClusterOn);
-            _clHost = Ui.Input(s.ClusterHost, "127.0.0.1", 13); _clHost.Width = 240;
-            _clPort = Ui.Input(s.ClusterPort.ToString(CultureInfo.InvariantCulture), "7373", 13); _clPort.Width = 100;
+            _clHost = Ui.Input(s.ClusterHost, "Adresse", 13); _clHost.Width = 240;
+            _clPort = Ui.Input(s.ClusterPort.ToString(CultureInfo.InvariantCulture), "Port", 13); _clPort.Width = 100;
+            var presets = Rtty.Spots.ClusterPreset.All;
+            _clPreset = new ComboBox { ItemsSource = presets.Select(p => p.Title).Append("Eigene Adresse").ToArray(), MinWidth = 300 };
+            int PresetNow() { int i = Array.IndexOf(presets, Rtty.Spots.ClusterPreset.Find(_clHost.Text ?? "", int.TryParse(_clPort.Text, out int cp0) ? cp0 : 0)); return i < 0 ? presets.Length : i; }
+            _clPreset.SelectedIndex = PresetNow();
+            _clPreset.SelectionChanged += (_, _) =>
+            {
+                int i = _clPreset.SelectedIndex;
+                if (i >= 0 && i < presets.Length && i != PresetNow()) { _clHost.Text = presets[i].Host; _clPort.Text = presets[i].Port.ToString(CultureInfo.InvariantCulture); }
+            };
+            _clHost.LostFocus += (_, _) => _clPreset.SelectedIndex = PresetNow();
+            _clPort.LostFocus += (_, _) => _clPreset.SelectedIndex = PresetNow();
             var logbook = Form(
                 ("Logbuch-Datei", Line(_logFile, logPick)),
                 ("", Hint("Leer lassen für die Standard-Datei. Eine vorhandene ADIF-Datei (z. B. aus CWKey) kann hier gewählt werden; neue QSOs werden angehängt.")),
@@ -209,8 +245,8 @@ namespace Rtty.App
                 ("", Hint("Wie in CWKey: Name, QTH und Locator gibt es nur mit einem QRZ-Abo ab Stufe „XML“. Ohne Abo zeigt der Assistent Land, Präfix und die Entfernung zur Landesmitte.")),
                 ("", _qrzOn), ("QRZ API-Schlüssel", _qrzKey),
                 ("", _hrdOn), ("HRDLog Rufzeichen", _hrdCall), ("HRDLog Upload-Code", _hrdCode),
-                ("", _clOn), ("Cluster-Adresse", _clHost), ("Cluster-Port", _clPort),
-                ("", Hint("Wie in CWKey: der Cluster-Server in Log4OM (127.0.0.1, Port 7373) oder ein beliebiger DX-Spider-Cluster, z. B. dxc.dxsummit.fi:8000. Angemeldet wird mit deinem Rufzeichen.")));
+                ("", _clOn), ("DX-Cluster", _clPreset), ("Cluster-Adresse", _clHost), ("Cluster-Port", _clPort),
+                ("", Hint("Die öffentlichen Cluster laufen ohne Log4OM. Angemeldet wird mit deinem Rufzeichen, Spots werden nur empfangen. Dort fordert das Programm zusätzlich die Meldungen der RTTY-Skimmer an.")));
 
             var tabs = new TabControl
             {
@@ -221,6 +257,7 @@ namespace Rtty.App
                 },
             };
 
+            tabs.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, tabs)) DisplayPage?.Invoke((tabs.SelectedItem as TabItem)?.Header is TextBlock { Text: "Anzeige" }); };
             if (tab != null)
                 foreach (var it in tabs.Items.OfType<TabItem>())
                     if (it.Header is TextBlock h && h.Text == tab) { tabs.SelectedItem = it; break; }
@@ -333,6 +370,8 @@ namespace Rtty.App
             s.CqPauseS = (int)(_cqPause.Value ?? 5); s.CqMaxCalls = (int)(_cqMax.Value ?? 10); s.CqMaxMin = (int)(_cqMin.Value ?? 10);
             s.CqStopOnAnswer = _cqAnswer.IsChecked == true; s.CqAllBanks = _cqBanks.IsChecked == true;
             s.ClusterOn = _clOn.IsChecked == true;
+            // selbst gewählt: die einmalige Umstellung von Log4OM auf den öffentlichen Cluster entfällt
+            if ((_clHost.Text ?? "").Trim() != s.ClusterHost) s.ClusterLocalChecked = true;
             s.ClusterHost = (_clHost.Text ?? "").Trim();
             if (int.TryParse(_clPort.Text, out int clp) && clp > 0 && clp < 65536) s.ClusterPort = clp;
             s.LogFile = (_logFile.Text ?? "").Trim();

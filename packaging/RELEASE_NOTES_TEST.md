@@ -1,5 +1,24 @@
-**Testversion – nur zum Ausprobieren.** Windows, ohne Installation: zip entpacken, `RTTY-FT991A.exe` starten. Einstellungen und Logbuch bleiben erhalten.
+**Testversion – nur zum Ausprobieren.** Windows 10/11. `RTTY-FT991A-Setup.exe` herunterladen und öffnen. Einstellungen und Logbuch bleiben erhalten. Wer nichts installieren möchte, nimmt wie bisher die zip-Datei.
 
-**Neu in 1.2.0:** WWA 01/2027 wie in CWKey 0.9.11, für RTTY: Alarmleiste, Stationsliste (96 Stationen), RBN/Cluster/eigener Decoder, vorläufige Punkte. Zum Testen vor Januar: „Liste ›“ › Einstellungen und Liste › „Schon vor dem Beginn ausprobieren“.
+Windows warnt beim Setup, weil es nicht signiert ist: „Weitere Informationen“ › „Trotzdem ausführen“.
+
+**Neu in 1.3.0**
+* **Installationsassistent** mit Desktop-Verknüpfung, Startmenü-Eintrag und Deinstallation. CWKey und RTTY lassen sich nebeneinander installieren.
+* **Neues Logo** im Programm, im Setup und auf dem Desktop.
+* **S-Meter „Flachinstrument“** (⚙ › Anzeige): waagerechte Skala in den Farben der Frequenzanzeige, beim Senden mit Leistung, SWR und ALC.
+* **Bernstein-LCD beleuchtet** wie das Zeigerinstrument.
+* **⚙ › Anzeige wirkt sofort**, mit bewegtem Beispiel. „Speichern“ behält die Auswahl, „Abbrechen“ stellt den alten Stand her.
+* **Vollbild** mit **F11** oder dem Knopf oben rechts. **Esc** bleibt allein für den Sende-Stopp.
+* **Fenster merken:** Größe, Platz und Vollbild sind beim nächsten Start wie zuletzt.
+* **Abdunkeln:** Hinter Einstellungen und Logbuch wird das Hauptfenster dunkel.
+* **DX-Cluster ohne Log4OM:** voreingestellt ist G6NHU-2 (`dxspider.co.uk:7300`), Auswahl unter ⚙ › Logbuch. RTTY-Skimmer-Spots werden dort automatisch angefordert. Steht noch Log4OM auf diesem PC drin und antwortet dort nichts, stellt das Programm einmalig um.
+* **DX-Alarm** mit eigener Wunschliste: Knopf **„DX“**, eine Station je Zeile, auch mit Platzhaltern (`VP8*`). Die blaue Leiste erscheint, wenn eine davon in RTTY gemeldet wird und auf diesem Band in RTTY noch fehlt.
+* **Update-Hinweis:** Neue Vollversionen meldet das Programm oben im Fenster.
+
+**Verbessert**
+* Der Zeiger des S-Meters bleibt an den Anschlägen im Zifferblatt.
+* Neu installiert startet das Programm ohne Rufzeichen. Senden, DX-Cluster und Reverse Beacon Network gehen erst, wenn unter ⚙ › Station eines eingetragen ist.
+
+**Noch nicht am echten FT-991A geprüft.** Rückmeldungen helfen am meisten zu: DX-Cluster-Spots, S-Meter beim Senden, Vollbild mit zwei Monitoren.
 
 Die aktuelle Vollversion steht unter [Releases](https://github.com/da6nel/rtty-ft991a/releases/latest). Anleitung und FT-991A-Menüeinstellungen: [README](https://github.com/da6nel/rtty-ft991a#readme).

@@ -84,7 +84,7 @@ namespace Rtty.App
         public MainWindow(AppSettings s)
         {
             _s = s;
-            Title = "RTTY · FT-991A Edition · DA6NEL – Version " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
+            Title = "RTTY · FT-991A Edition · DA6NEL – Version " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3) + (IsTest ? " · Testversion" : "");
             Width = 1400; Height = 880; MinWidth = 1100; MinHeight = 720;
             Background = Ui.B(Ui.Bg);
             FontFamily = Ui.Sans;
@@ -99,13 +99,14 @@ namespace Rtty.App
             _st.Log += line => Dispatcher.UIThread.Post(() => OnLog(line));
             _st.Raw += (d, list) => { if (d == DecoderId.A) _water.AddChars(list); };
             _st.Voted += v => _compare.Add(v);
-            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); string t = new string(sh.Select(c => c.C).ToArray()); CqHeardText(t); AutoFill(t); AwardHeardText(t); };
+            _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); string t = new string(sh.Select(c => c.C).ToArray()); CqHeardText(t); AutoFill(t); AwardHeardText(t); DxHeardText(t); };
             _st.Sent += t => _text.AddSent(t);
             _st.TxChanged += on => Dispatcher.UIThread.Post(() => OnTx(on));
             MainLog.Custom = s.LogFile;
             _logCalls = MainLog.Calls();
             foreach (var c in _logCalls) _st.Corrector.KnownCalls.Add(c);
 
+            RestoreBounds();
             Content = Build();
             ApplyLooks();
             ApplyToggles();
@@ -123,7 +124,9 @@ namespace Rtty.App
                 try { ver = Native.RttyEngine.Version; }
                 catch (Exception ex) { ver = "FEHLT – rttyeng.dll nicht gefunden oder nicht ladbar (" + ex.GetType().Name + ")"; Program.LogToFile("Decoder: " + ex); }
                 _text.AddInfo($"RTTY · FT-991A Edition · DA6NEL – Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)} · auf Basis von IonoTTY (OK2ZAW), bearbeitet von DA6NEL. Decoder: {ver}");
+                if (string.IsNullOrWhiteSpace(_s.MyCall)) _text.AddInfo("· Bitte zuerst dein Rufzeichen eintragen: ⚙ › Station. Bis dahin sind Senden, DX-Cluster und RBN aus.");
                 UpdateRig();
+                RestoreState();
                 _input.Focus();
             };
             Closing += (_, _) =>
@@ -132,7 +135,7 @@ namespace Rtty.App
                 // Läuft noch ein zweites Fenster (z. B. eine ältere Version) und hat die Einstellungen gespeichert, nicht mit
                 // den Werten dieses Fensters überschreiben (sonst gingen die zuletzt gewählten Einstellungen verloren)
                 if (AppSettings.ChangedElsewhere()) Program.LogToFile("Einstellungen beim Schließen nicht gespeichert: inzwischen von einem anderen Fenster geändert");
-                else try { _s.Save(); } catch (Exception ex) { Program.LogToFile("Einstellungen speichern: " + ex.Message); }
+                else try { StoreBounds(); _s.Save(); } catch (Exception ex) { Program.LogToFile("Einstellungen speichern: " + ex.Message); }
                 _cluster?.Dispose(); _rbn?.Dispose(); _st.Dispose();
             };
             KeyDown += OnKey;
@@ -146,7 +149,7 @@ namespace Rtty.App
             Add(root, BuildHeader(), 0);
             Add(root, BuildRigBar(), 2);
             // Alarmleiste einer Aktion (z. B. WWA) über dem Wasserfall, darunter der übliche Abstand
-            Add(root, new StackPanel { Children = { BuildAwardBar(), new Border { Height = 8 } } }, 3);
+            Add(root, new StackPanel { Children = { BuildAwardBar(), BuildDxBar(), new Border { Height = 8 } } }, 3);
             // Wasserfall und Text links, QSO-Assistent rechts über die volle Höhe (die Abstimm-Kachel ist ausgeblendet).
             // Der Rand zwischen Wasserfall und Text lässt sich ziehen (wie in CWKey); ohne gespeicherte Höhe passt sie
             // sich der Fensterhöhe an, damit auf 720p-Bildschirmen mehrere Textzeilen sichtbar bleiben.
@@ -175,7 +178,10 @@ namespace Rtty.App
             Add(root, new StackPanel { Children = { BuildCqBar(), BuildContestBar() } }, 6);
             Add(root, BuildMacros(), 7);
             Add(root, BuildInput(), 9);
-            return root;
+            // ganz oben die Update-Leiste, über allem die Abdunkelung (MainWindow.View.cs)
+            var top = BuildUpdateBar();
+            DockPanel.SetDock(top, Dock.Top);
+            return new Panel { Children = { new DockPanel { Children = { top, root } }, _dim } };
         }
 
         private static void Add(Grid g, Control c, int row, int col = 0) { Grid.SetRow(c, row); Grid.SetColumn(c, col); g.Children.Add(c); }
@@ -285,11 +291,10 @@ namespace Rtty.App
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { _connect, logBtn, setBtn } };
             _onAir.Background = Ui.B(Ui.OnAir);
             _onAir.Child = new TextBlock { Text = "ON AIR", FontWeight = FontWeight.Bold, FontSize = 13, Foreground = Brushes.White };
-            _onAir.HorizontalAlignment = HorizontalAlignment.Right;
-            var right = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(4, 0, 0, 0) };
+            var right = _headRight = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(4, 0, 0, 0) };
             Add(right, brand, 0);
-            Add(right, _onAir, 1);
-            _onAir.VerticalAlignment = VerticalAlignment.Center;
+            Add(right, BuildWindowButtons(), 1);
+            right.SizeChanged += (_, _) => UpdateFullButtons();
             _status.HorizontalAlignment = HorizontalAlignment.Right;
             Add(right, _status, 2);
             Add(right, btns, 3);
@@ -433,10 +438,29 @@ namespace Rtty.App
             _cluster?.Dispose();
             _cluster = null;
             Ui.Toggle(_bCluster, _s.ClusterOn);
-            if (!_s.ClusterOn || string.IsNullOrWhiteSpace(_s.ClusterHost)) { _water.Spots = new(); return; }
-            _cluster = new Rtty.Spots.ClusterClient(_s.ClusterHost.Trim(), _s.ClusterPort, _s.MyCall);
+            if (!_s.ClusterOn || string.IsNullOrWhiteSpace(_s.ClusterHost) || string.IsNullOrWhiteSpace(_s.MyCall)) { _water.Spots = new(); return; }
+            var known = Rtty.Spots.ClusterPreset.Find(_s.ClusterHost, _s.ClusterPort);
+            if (known == Rtty.Spots.ClusterPreset.Log4Om && !_s.ClusterLocalChecked) CheckLocalCluster();
+            _cluster = new Rtty.Spots.ClusterClient(_s.ClusterHost.Trim(), _s.ClusterPort, _s.MyCall, known?.Command ?? "");
             _cluster.SpotReceived += sp => _awardSpots.Add(sp, "Cluster");
             _cluster.Start();
+        }
+
+        /// <summary>
+        /// Einmal nach dem Update von 1.2.0: Steht noch die alte Vorgabe (Log4OM auf diesem PC) und antwortet dort nichts,
+        /// auf den öffentlichen Cluster umstellen. Wer Log4OM später wieder auswählt, behält es.
+        /// </summary>
+        private async void CheckLocalCluster()
+        {
+            var old = Rtty.Spots.ClusterPreset.Log4Om; var pub = Rtty.Spots.ClusterPreset.Default;
+            bool up = await Rtty.Spots.ClusterPreset.AnswersAsync(old.Host, old.Port);
+            if (_s.ClusterLocalChecked || Rtty.Spots.ClusterPreset.Find(_s.ClusterHost, _s.ClusterPort) != old) return;
+            _s.ClusterLocalChecked = true;
+            if (!up) { _s.ClusterHost = pub.Host; _s.ClusterPort = pub.Port; }
+            try { _s.Save(); } catch { }
+            if (up) return;
+            _text.AddInfo($"· DX-Cluster: Log4OM antwortet auf diesem PC nicht, umgestellt auf {pub.Title}, {pub.Host}:{pub.Port}. Ändern: ⚙ › Logbuch");
+            StartCluster();
         }
 
         /// <summary>Spots im sichtbaren Bereich in Tonfrequenzen umrechnen (DATA-LSB: Ton = Anzeige − HF).</summary>
@@ -490,7 +514,7 @@ namespace Rtty.App
             ToolTip.SetTip(_bRecord, "Empfang als WAV aufnehmen (für die Testbank und das Nachtraining)");
             _bCluster.Click += (_, _) => { _s.ClusterOn = !_s.ClusterOn; try { _s.Save(); } catch { } StartCluster(); };
             ToolTip.SetTip(_bCluster, "DX-Cluster an/aus: Spots hellblau ◆ im Wasserfall, Klick darauf stimmt ab. Adresse und Port: ⚙ › Logbuch");
-            btns.Children.Add(_bCluster); btns.Children.Add(_bCompare); btns.Children.Add(_bRecord); btns.Children.Add(clear);
+            btns.Children.Add(_bCluster); btns.Children.Add(BuildDxButton()); btns.Children.Add(_bCompare); btns.Children.Add(_bRecord); btns.Children.Add(clear);
             DockPanel.SetDock(btns, Dock.Right);
             head.Children.Add(btns);
             head.Children.Add(new TextBlock { Text = "DEKODIERT · ABSTIMMUNG A/B/C", FontSize = 11, LetterSpacing = 0.6, Foreground = Ui.B(Ui.Dim), VerticalAlignment = VerticalAlignment.Center });
@@ -594,7 +618,8 @@ namespace Rtty.App
             _st.Tick();
             CqTick();
             if (_tick % 10 == 0) UpdateSpots();
-            if (_tick % 20 == 5) AwardTick();
+            if (_tick % 20 == 5) { AwardTick(); DxTick(); }
+            if (_tick % 10 == 7) { RememberBounds(); CheckForUpdate(); }
             var es = _st.Status;
             _water.Now = es.Time;
             _water.Mark = _s.Mark; _water.Space = _s.Space; _water.Baud = _s.Baud;
@@ -739,6 +764,7 @@ namespace Rtty.App
             if (e.Key == Key.F1 && e.KeyModifiers.HasFlag(KeyModifiers.Shift)) { ToggleCq(); e.Handled = true; return; }
             if (e.Key >= Key.F1 && e.Key <= Key.F8) { RunMacro(e.Key - Key.F1); e.Handled = true; return; }
             if (e.Key == Key.F9 && _s.ContestMode) { ContestLogNext(); e.Handled = true; return; }
+            if (e.Key == Key.F11) { SetFullScreen(!_full); e.Handled = true; return; }
             if (e.Key == Key.F10 && _s.ContestMode) { ContestDiscard(); e.Handled = true; return; }
             if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.NumPad1 or Key.NumPad2 or Key.NumPad3)
             {
@@ -750,6 +776,11 @@ namespace Rtty.App
 
         private bool TxAllowed()
         {
+            if (string.IsNullOrWhiteSpace(_s.MyCall))
+            {
+                _text.AddInfo("· Senden erst mit eigenem Rufzeichen: ⚙ › Station.");
+                return false;
+            }
             var lc = License.Check(_s.LicenseClass, _st.Rig.FreqA);
             if (!lc.Unset && !lc.Allowed && _st.Rig.FreqA > 0)
             {
@@ -937,11 +968,17 @@ namespace Rtty.App
 
         private async System.Threading.Tasks.Task OpenSettings(string? tab = null)
         {
-            var w = new SettingsWindow(_s.Clone(), tab);
+            var w = DimFor(new SettingsWindow(_s.Clone(), tab));
+            // ⚙ › Anzeige: Auswahl sofort im Hauptfenster zeigen, dafür dort nicht abdunkeln; Abbrechen stellt zurück
+            w.DisplayPage += on => { _dimOff = on; UpdateDim(); };
+            w.LookChanged += (f, m) => { _look = (f, m); ApplyLooks(); };
             var res = await w.ShowDialog<AppSettings?>(this);
-            if (res == null) return;
+            _dimOff = false; UpdateDim();
+            bool previewed = _look != null;
+            _look = null;
+            if (res == null) { if (previewed) ApplyLooks(); return; }
             _s = res;
-            _awardWin?.UseSettings(_s);
+            _awardWin?.UseSettings(_s); _dxWin?.UseSettings(_s);
             MainLog.Custom = _s.LogFile;
             UpdateRecentLink(); _assistCall = ""; UpdateQso();
             StartCluster();
