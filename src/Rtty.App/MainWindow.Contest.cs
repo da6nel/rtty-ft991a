@@ -19,7 +19,6 @@ namespace Rtty.App
     public sealed partial class MainWindow
     {
         private readonly TextBox _exch = Ui.Input("", "z. B. 042 oder 5 NY");
-        private StackPanel _nameField = null!, _qthField = null!, _exchField = null!;
         private readonly Button[] _bankButtons = new Button[AppSettings.BankCount];
         private readonly List<Button> _macroButtons = new();
         private Border _contestBar = null!;
@@ -181,16 +180,14 @@ namespace Rtty.App
 
         private void UpdateAssistMode()
         {
-            if (_exchField == null) return;
-            bool c = _s.ContestMode;
-            _exchField.IsVisible = c;
-            _nameField.IsVisible = !c;
-            _qthField.IsVisible = !c;
+            if (_contestCard == null) return;
+            _contestCard.IsVisible = _s.ContestMode;
+            _assist.IsVisible = !_s.ContestMode;
         }
 
         private void ClearQsoFields()
         {
-            _call.Text = ""; _name.Text = ""; _qth.Text = ""; _exch.Text = ""; _rstS.Text = "599"; _rstR.Text = "599";
+            _call.Text = ""; _exch.Text = ""; _rstS.Text = "599"; _rstR.Text = "599";
             ResetAutoFill();
             UpdateQso();
         }
@@ -281,7 +278,7 @@ namespace Rtty.App
                     StationCall = _s.MyCall, SerialSent = _s.ExchNr ? nr.ToString(CultureInfo.InvariantCulture) : "", Comment = $"{_s.ContestId} {sent} / {rcvd}".Trim(),
                 };
                 MainLog.Add(q);
-                UpdateRecentLink(); _assistCall = "";
+                UpdateRecentLink(); _assistCall = null;
                 _ = UploadQsoAsync(q);
                 _logbook?.Reload();
             }

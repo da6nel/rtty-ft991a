@@ -28,6 +28,8 @@ namespace Rtty.Logging
         public string Name { get; set; } = "";
         /// <summary>QTH der Gegenstation (ADIF-Feld QTH).</summary>
         public string Qth { get; set; } = "";
+        /// <summary>Locator der Gegenstation (ADIF-Feld GRIDSQUARE).</summary>
+        public string Grid { get; set; } = "";
         public string Comment { get; set; } = "";
         public string StationCall { get; set; } = "";
         public string SerialSent { get; set; } = "";
@@ -94,6 +96,7 @@ namespace Rtty.Logging
             Field(sb, "STX_STRING", q.SerialSent);
             Field(sb, "NAME", q.Name);
             Field(sb, "QTH", q.Qth);
+            Field(sb, "GRIDSQUARE", q.Grid.ToUpperInvariant());
             Field(sb, "COMMENT", q.Comment);
             Field(sb, "STATION_CALLSIGN", q.StationCall.ToUpperInvariant());
             Field(sb, "OPERATOR", q.StationCall.ToUpperInvariant());

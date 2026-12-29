@@ -1,5 +1,5 @@
 // RTTY · FT-991A Edition · DA6NEL — Stationsdaten der Gegenstation im QSO-Assistenten (QRZ.com, Land, Entfernung,
-// frühere QSOs), wie im QSO-Assistenten der CWKey FT-991A Edition
+// eigenes Log, Text), Rapportvorschlag und Erinnerung ans Loggen; im Contest die kompakte Kachel
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
@@ -10,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using QsoAssist;
 using Rtty.Logging;
 using Rtty.Rig;
 
@@ -18,16 +19,13 @@ namespace Rtty.App
     public sealed partial class MainWindow
     {
         private readonly QrzXml _qrzXml = new();
-        private string _assistCall = "";
-        private string _qrzName = "", _qrzQth = "";
+        private string? _assistCall;   // zuletzt nachgeschlagen („C:“ davor = im Contest); null = neu nachschlagen
         private readonly TextBlock _qTitle = Ui.Label("QSO-ASSISTENT");
         private readonly Border _entityBox = new() { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(7, 2), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
         private readonly TextBlock _entity = new() { FontFamily = Ui.Mono, FontSize = 11 };
-        private readonly WrapPanel _badges = new() { Orientation = Orientation.Horizontal };
         private readonly TextBlock _dName = Val(), _dQth = Val(), _dGrid = Val(true), _dDist = Val(true);
         private readonly Grid _details = new() { ColumnDefinitions = new ColumnDefinitions("*,8,*"), RowDefinitions = new RowDefinitions("Auto,6,Auto"), IsVisible = false };
         private readonly TextBlock _qrzStatus = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        private readonly Button _recentLink = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), FontSize = 12, Foreground = Ui.B(Ui.AmberText), HorizontalAlignment = HorizontalAlignment.Left };
 
         private static TextBlock Val(bool mono = false) => new()
         {
@@ -45,24 +43,55 @@ namespace Rtty.App
             void Put(Control c, int r, int col) { Grid.SetRow(c, r); Grid.SetColumn(c, col); _details.Children.Add(c); }
             Put(Cell("Name", _dName), 0, 0); Put(Cell("QTH", _dQth), 0, 2);
             Put(Cell("Locator", _dGrid), 2, 0); Put(Cell("km · Richtung", _dDist), 2, 2);
-            _recentLink.Click += (_, _) => ShowRecent();
-            _recentLink.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        }
+
+        private QsoAssistant _assist = null!;
+        private Border? _contestCard;
+        // Entfernung ohne Locator im Feld: aus den QRZ-Daten oder grob bis zur Landesmitte
+        private string? _wayRough;
+
+        private static string Or599(string? rst) => string.IsNullOrWhiteSpace(rst) ? "599" : rst.Trim();
+        /// <summary>Der eigene Rapport für {RST} und das Logbuch.</summary>
+        private string RstToSend => Or599(_s.ContestMode ? _rstS.Text : _assist.RstSent.Text);
+
+        /// <summary>Gemeinsamer QSO-Assistent aus CWKey 0.9.13 (Ordner Assist), außerhalb des Contests.</summary>
+        private void BuildAssist()
+        {
+            _assist = new QsoAssistant { Width = double.NaN };
+            _assist.OpenQrz += c => OpenPath("https://www.qrz.com/db/" + Uri.EscapeDataString(c));
+            _assist.OpenLog += () => OpenLogbook();
+            _assist.OpenLogFor += c => OpenLogbook(MainLog.Base(c));
+            _assist.LogRequested += LogQso;
+            _assist.GridChanged += ShowWay;
+            _assist.CallPicked += SetCall;
             UpdateRecentLink();
         }
 
-        /// <summary>Neues Rufzeichen im Assistenten: Land (cty.dat), frühere QSOs, dann QRZ.com im Hintergrund.</summary>
+        /// <summary>Locator fürs Log; Unlesbares bleibt draußen.</summary>
+        private string GridToLog()
+        {
+            string g = (_assist.OpGrid.Text ?? "").Trim().ToUpperInvariant();
+            return Locator.TryParse(g, out _, out _) ? g : "";
+        }
+
+        /// <summary>Entfernung und Richtung: genau mit dem Locator im Feld, sonst grob.</summary>
+        private void ShowWay()
+        {
+            string g = (_assist.OpGrid.Text ?? "").Trim();
+            _assist.SetWay(Locator.TryParse(g, out double la, out double lo) ? Dist(la, lo, false) : _wayRough);
+        }
+
+        /// <summary>Neues Rufzeichen: Land (cty.dat), frühere QSOs, dann QRZ.com im Hintergrund.</summary>
         private async void LookupStation(string call)
         {
-            if (call == _assistCall) return;
-            _assistCall = call;
-            // von QRZ.com eingetragenen Namen/QTH des vorigen Rufzeichens wieder leeren (von Hand Geschriebenes bleibt)
-            foreach (var (box, v) in new[] { (_name, _qrzName), (_qth, _qrzQth) })
-                if (v.Length > 0 && (box.Text ?? "").Trim() == v) { box.Text = ""; ToolTip.SetTip(box, null); }
-            _qrzName = _qrzQth = "";
+            bool contest = _s.ContestMode;
+            string key = (contest ? "C:" : "") + call;
+            if (key == _assistCall) return;
+            _assistCall = key;
             _qrzXml.SetLogin(_s.QrzUser.Length > 0 ? _s.QrzUser : _s.MyCall, _s.QrzPassword);
             bool qrzOn = _s.QrzLookupOn && _qrzXml.HasLogin;
+            if (!contest) NewStation(call, qrzOn);
             _qTitle.Text = qrzOn ? "QSO-ASSISTENT · QRZ.COM" : "QSO-ASSISTENT";
-            _badges.Children.Clear();
             if (call.Length < 3)
             {
                 _entityBox.IsVisible = false; _details.IsVisible = false; _qrzStatus.IsVisible = false;
@@ -71,53 +100,139 @@ namespace Rtty.App
             var ent = _st.Cty?.Lookup(call);
             _entityBox.IsVisible = ent != null;
             _entity.Text = ent == null ? "" : $"{ent.Prefix} · {ent.Continent}";
-            ToolTip.SetTip(_entityBox, ent == null ? null : $"{ent.Name} · CQ {ent.CqZone} · ITU {ent.ItuZone}");
-
-            // frühere QSOs: „Neu auf 80 m“, „Erstes QSO“ bzw. „Schon gearbeitet: 3× (80m, 40m)“
-            var worked = MainLog.Worked(call);
-            var bands = worked.Select(e => PrettyBand(e.Band)).Where(b => b.Length > 0).Distinct().ToList();
-            string band = PrettyBand(Adif.Band(_st.Rig.FreqA));
-            if (!_s.ContestMode)
-            {
-                if (band.Length > 0 && !bands.Contains(band)) _badges.Children.Add(Badge($"Neu auf {band}", Color.Parse("#3A2810"), Ui.AmberText, null));
-                _badges.Children.Add(worked.Count == 0 ? Badge("Erstes QSO", Ui.Btn2, Ui.Text, Ui.Border2)
-                    : Badge($"Schon gearbeitet: {worked.Count}× ({string.Join(", ", bands)})", Ui.Btn2, Ui.Text, Ui.Border2));
-            }
+            string? zones = ent == null ? null : $"{ent.Name} · CQ {ent.CqZone} · ITU {ent.ItuZone}";
+            ToolTip.SetTip(_entityBox, zones);
 
             // ohne QRZ: Land und grobe Entfernung bis zur Landesmitte
             string? dist = ent != null && (ent.Lat != 0 || ent.Lon != 0) ? Dist(ent.Lat, ent.Lon, approx: true) : null;
             SetDetails(null, ent?.Name, null, dist);
             _details.IsVisible = true;
-            if (!_s.QrzLookupOn) { _qrzStatus.IsVisible = false; return; }   // bewusst ausgeschaltet: kein Hinweis
+            if (!contest)
+            {
+                var before = MainLog.Before(call);
+                string band = PrettyBand(Adif.Band(_st.Rig.FreqA));
+                _assist.SetCall(call, ent == null ? null : $"{ent.Prefix} · {ent.Continent}", qrzOn, before.Select(e => PrettyBand(e.Band)).Where(b => b.Length > 0).ToList(), band.Length > 0 ? band : null,
+                    ent?.Name, before.Count > 0 ? before[0].Utc : null, before.Count > 0 ? PrettyBand(before[0].Band) : null);
+                var known = MainLog.Known(call);
+                _assist.Fill(FieldSource.Log, known.Name, known.Qth, known.Grid);
+                _wayRough = dist;
+                ShowWay();
+                FillHeard();
+            }
+            if (!_s.QrzLookupOn) { QrzStatus(null, true); return; }   // bewusst ausgeschaltet: kein Hinweis
             if (!_qrzXml.HasLogin) { QrzStatus("QRZ.com: Benutzername und Passwort fehlen (⚙ › Logbuch)", false); return; }
             QrzStatus("QRZ.com: wird abgefragt …", true);
             var info = await _qrzXml.LookupAsync(call);
-            if (call != _assistCall) return;   // inzwischen ein anderes Rufzeichen
+            if (key != _assistCall) return;   // inzwischen ein anderes Rufzeichen
             if (info == null)
             {
                 if (_qrzXml.LastError.Length > 0) Program.LogToFile("QRZ XML: " + _qrzXml.LastError);
                 QrzStatus("QRZ.com: " + (_qrzXml.LastError.Length > 0 ? _qrzXml.LastError : "keine Daten"), false);
                 return;
             }
-            QrzStatus(info.Name.Length > 0 ? "QRZ.com: Name, QTH und Locator geladen"
+            // geladen: im Assistenten steht „QRZ.com“ über den Feldern, eine eigene Zeile braucht dort nur der Fehler
+            QrzStatus(info.Name.Length > 0 ? (contest ? "QRZ.com: Name, QTH und Locator geladen" : null)
                 : "QRZ.com: " + (_qrzXml.LastError.Length > 0 ? _qrzXml.LastError : "kein Name geliefert (XML-Abo?)"), info.Name.Length > 0);
             string? d2 = Locator.TryParse(info.Grid, out double la, out double lo) ? Dist(la, lo, false)
                 : info.Lat != 0 || info.Lon != 0 ? Dist(info.Lat, info.Lon, false) : dist;
             SetDetails(info.Name, info.Qth.Length > 0 ? info.Qth : ent?.Name, info.Grid, d2);
-            // Name und QTH fürs Log nur in leere Felder (was der Text liefert, hat Vorrang und ist grün umrandet)
-            if (!_s.ContestMode)
-            {
-                string first = QrzXml.FirstName(info.Name);
-                if (first.Length > 0 && string.IsNullOrWhiteSpace(_name.Text)) { _name.Text = _qrzName = first; ToolTip.SetTip(_name, "Von QRZ.com"); }
-                if (info.Qth.Length > 0 && string.IsNullOrWhiteSpace(_qth.Text)) { _qth.Text = _qrzQth = info.Qth.Trim(); ToolTip.SetTip(_qth, "Von QRZ.com"); }
-            }
+            if (contest) return;
+            // was die Station selbst gegeben hat oder im eigenen Log steht, geht vor
+            string grid = (info.Grid ?? "").Trim().ToUpperInvariant();
+            _assist.Fill(FieldSource.Qrz, QrzXml.FirstName(info.Name), info.Qth.Trim(), QsoFacts.IsGrid(grid) ? grid : null);
+            _wayRough = d2;
+            ShowWay();
         }
 
-        private void QrzStatus(string text, bool ok)
+        // ---------------------------------------------------------------- Gehörtes, Rapportvorschlag, Erinnerung ans Loggen
+
+        private string _station = "";
+        private bool _sentToCall, _byeHeard, _byeSent;
+        private readonly System.Text.StringBuilder _txEcho = new(), _sinceTx = new();
+        private readonly List<(DateTime utc, double dbm, double snr)> _signal = new();
+
+        /// <summary>Anderes Rufzeichen im Feld oder Feld leer: Rapport, Gehörtes und Erinnerung der vorigen Station gelten nicht mehr.</summary>
+        private void NewStation(string call, bool qrzOn)
         {
+            if (call.Length > 0 && call == _station) return;
+            // wird das Rufzeichen gerade getippt (DL1A → DL1AB), bleibt ein vorher eingetragener Rapport stehen
+            bool typing = _station.Length > 0 && call.Length > 0 && (call.StartsWith(_station, StringComparison.Ordinal) || _station.StartsWith(call, StringComparison.Ordinal));
+            string before = _station;
+            _station = call;
+            _sentToCall = _byeHeard = _byeSent = false;
+            _sinceTx.Clear(); _signal.Clear();
+            if (before.Length > 0 && !typing) _assist.RstSent.Text = "599";
+            if (call.Length == 0) { _assist.Clear(qrzOn); return; }
+            // Name und QTH aus dem Text nur, soweit sie von dieser Station sind
+            string t = RttyFacts.Since(_rxRecent.ToString(), call);
+            _rxRecent.Clear(); _rxRecent.Append(t);
+        }
+
+        private void AssistHeard(string text)
+        {
+            if (_station.Length < 3) return;
+            if (_sentToCall)
+            {
+                _sinceTx.Append(text);
+                if (_sinceTx.Length > 2000) _sinceTx.Remove(0, _sinceTx.Length - 2000);
+                if (QsoFacts.Goodbye(RttyFacts.Prepare(_sinceTx.ToString()))) _byeHeard = true;
+            }
+            FillHeard();
+        }
+
+        private void FillHeard()
+        {
+            string t = RttyFacts.Prepare(_rxRecent.ToString());
+            var own = new[] { _s.MyName, _s.MyCall };
+            _assist.FillHeard(QsoFacts.Rst(t), QsoFacts.Name(t, own), QsoFacts.Qth(t, own), QsoFacts.Locator(t, _s.MyLocator));
+        }
+
+        private void AssistTxStarts()
+        {
+            _txEcho.Clear();
+            // Zeilenende, damit der Empfang danach nicht an den Text davor angehängt wird
+            if (_rxRecent.Length > 0 && _rxRecent[^1] != '\n') _rxRecent.Append('\n');
+        }
+
+        /// <summary>Eigene Sendung an die Station im Feld: Danach ist der Rapport gegeben, und 73 zählt als Ende des QSOs. CQ zählt nicht.</summary>
+        private void AssistSent(string text)
+        {
+            if (_s.ContestMode || _station.Length < 3) return;
+            _txEcho.Append(text);
+            string t = _txEcho.ToString();
+            if (t.Contains("CQ CQ", StringComparison.OrdinalIgnoreCase)) return;
+            if (t.Trim().Length > 0) _sentToCall = true;
+            if (QsoFacts.Rst(t) != null) _assist.EndSuggestion();
+            if (QsoFacts.Goodbye(t)) _byeSent = true;
+        }
+
+        /// <summary>Zweimal je Sekunde; <paramref name="snr"/> ist NaN, solange der Decoder kein Signal hat.</summary>
+        private void AssistTick(double snr)
+        {
+            var now = DateTime.UtcNow;
+            var r = _st.Rig;
+            bool sending = _st.Transmitting || r.Trx || _cq.Active;
+            double dbm = r.Ready ? r.RxDbm : double.NaN;
+            if (!sending && !double.IsNaN(dbm) && !double.IsNaN(snr)) _signal.Add((now, dbm, snr));
+            _signal.RemoveAll(x => (now - x.utc).TotalSeconds > 12);
+            // RTTY ist ein Dauerträger: der mittlere Wert ist das Signal
+            if (_signal.Count >= 8 && _station.Length >= 3 && !_s.ContestMode)
+                _assist.Suggest(RttyFacts.SuggestRst(Median(_signal.Select(x => x.dbm)), Median(_signal.Select(x => x.snr))));
+            bool on = (_byeHeard || _byeSent) && !_s.ContestMode && _station.Length >= 3 && !sending;
+            _assist.Remind(on ? _byeHeard : null);
+            if (on == (_logBtn.Effect != null)) return;
+            // LOG QSO leuchtet, solange das QSO noch nicht geloggt ist
+            _logBtn.Effect = on ? new DropShadowEffect { Color = AssistLook.LogGlow, BlurRadius = 16, OffsetX = 0, OffsetY = 0, Opacity = 0.95 } : null;
+
+            static double Median(IEnumerable<double> v) { var l = v.OrderBy(x => x).ToList(); return l[l.Count / 2]; }
+        }
+
+        private void QrzStatus(string? text, bool ok)
+        {
+            if (!_s.ContestMode) _assist.SetQrzStatus(text, ok);
+            _qrzStatus.IsVisible = text != null;
             _qrzStatus.Text = text;
             _qrzStatus.Foreground = Ui.B(ok ? Ui.Faint : Ui.AmberText);
-            _qrzStatus.IsVisible = true;
         }
 
         private void SetDetails(string? name, string? qth, string? grid, string? dist)
@@ -143,45 +258,11 @@ namespace Rtty.App
             return b.EndsWith("m", StringComparison.Ordinal) && b.Length > 1 ? b[..^1] + " m" : b;
         }
 
-        private static Border Badge(string text, Color bg, Color fg, Color? line) => new()
-        {
-            Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.B(fg) },
-            Background = Ui.B(bg), BorderBrush = line is { } l ? Ui.B(l) : null, BorderThickness = new Thickness(line == null ? 0 : 1), CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(9, 2), Margin = new Thickness(0, 0, 6, 4),
-        };
-
-        // ---- Letzte QSOs: Textlink unten im Assistenten, Klick öffnet eine Liste (wie CWKey)
-        private const int RecentMax = 10;
-
+        // ---- Letzte QSOs: Textlink unten im Assistenten, Klick öffnet eine Liste
         private void UpdateRecentLink()
         {
             var list = MainLog.Entries();
-            int n = Math.Min(RecentMax, list.Count);
-            _recentLink.Content = n == 0 ? "Letzte QSOs ›" : $"Letzte QSOs ({n}) · zuletzt {list[^1].Call} ›";
-        }
-
-        private void ShowRecent()
-        {
-            var list = MainLog.Entries();
-            var rows = new StackPanel { Spacing = 0, Width = 230 };
-            if (list.Count == 0) rows.Children.Add(new TextBlock { Text = "Noch keine QSOs im Logbuch", FontSize = 12, Foreground = Ui.B(Ui.Faint) });
-            foreach (var e in list.Skip(Math.Max(0, list.Count - RecentMax)).Reverse())
-            {
-                var g = new Grid { ColumnDefinitions = new ColumnDefinitions("44,*,Auto"), Height = 22 };
-                string t = e.Utc == DateTime.MinValue ? "" : e.Utc.ToString("HH:mm", CultureInfo.InvariantCulture);
-                var tt = new TextBlock { Text = t, FontFamily = Ui.Mono, FontSize = 11, Foreground = Ui.B(Ui.Faint), VerticalAlignment = VerticalAlignment.Center };
-                var cc = new TextBlock { Text = e.Call, FontFamily = Ui.Mono, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.B(Ui.Text), VerticalAlignment = VerticalAlignment.Center };
-                var bb = new TextBlock { Text = PrettyBand(e.Band).Replace(" ", ""), FontFamily = Ui.Mono, FontSize = 11, Foreground = Ui.B(Ui.Faint), VerticalAlignment = VerticalAlignment.Center };
-                Grid.SetColumn(cc, 1); Grid.SetColumn(bb, 2);
-                g.Children.Add(tt); g.Children.Add(cc); g.Children.Add(bb);
-                var row = new Border { Child = g, BorderBrush = Ui.B(Ui.Border), BorderThickness = new Thickness(0, 0, 0, 1), Background = Brushes.Transparent, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
-                string call = e.Call;
-                row.PointerPressed += (_, _) => SetCall(call);
-                ToolTip.SetTip(row, "Klick: Rufzeichen übernehmen");
-                rows.Children.Add(row);
-            }
-            var fly = new Flyout { Content = new StackPanel { Spacing = 6, Children = { Ui.Label("LETZTE QSOS"), rows } }, Placement = PlacementMode.TopEdgeAlignedLeft };
-            fly.ShowAt(_recentLink);
+            _assist.SetRecent(list.Skip(Math.Max(0, list.Count - QsoAssistant.RecentMax)).Reverse().Select(e => (e.Utc, e.Call, PrettyBand(e.Band), "", true)));
         }
     }
 }

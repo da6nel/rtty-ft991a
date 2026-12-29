@@ -310,7 +310,7 @@ namespace Rtty.App
                     await _st.Rig.SetFreqAsync(lsb ? hz + (long)_s.Mark : hz - (long)_s.Mark);
                 }
                 // erst nach dem QSY, damit „Neu auf …“ im Assistenten das neue Band meint
-                _assistCall = "";
+                _assistCall = null;
                 SetCall(call);
             }
             catch (Exception ex) { Program.LogToFile("Aktion QSY: " + ex.Message); }

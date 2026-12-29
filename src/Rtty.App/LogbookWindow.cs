@@ -26,12 +26,13 @@ namespace Rtty.App
         private Avalonia.Controls.Shapes.Ellipse? _logDot;
 
         /// <summary>Logbuch-Fenster öffnen (oder nach vorn holen).</summary>
-        private void OpenLogbook()
+        private void OpenLogbook(string? call = null)
         {
-            if (_logbook != null) { _logbook.Activate(); return; }
+            if (_logbook != null) { if (call != null) _logbook.Search(call); _logbook.Activate(); return; }
             _logbook = DimFor(new LogbookWindow(_s, MainLog.FilePath, () => { EnsureContest(); _ = DimFor(new ContestLogWindow(_s, _contest!)).ShowDialog(this); }, s => _text.AddInfo("· " + s)));
             _logbook.Closed += (_, _) => { _logbook = null; UpdateLogDot(); ReloadWorked(); };
             _logbook.Show(this);
+            if (call != null) _logbook.Search(call);
         }
 
         /// <summary>Roter Punkt am Logbuch-Knopf, wenn ein Upload fehlgeschlagen ist.</summary>
@@ -165,6 +166,8 @@ namespace Rtty.App
         private UploadState _up;
         private readonly StackPanel _rows = new();
         private readonly TextBox _search;
+        /// <summary>Suchfeld füllen: nur passende QSOs zeigen.</summary>
+        public void Search(string text) => _search.Text = text;
         private readonly ComboBox _bandFilter, _period;
         private readonly TextBlock _head = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
         private readonly TextBlock _status = new() { FontSize = 11, Foreground = Ui.B(Ui.Dim), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };

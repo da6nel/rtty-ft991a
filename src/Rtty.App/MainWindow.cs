@@ -73,7 +73,7 @@ namespace Rtty.App
         private readonly TextBlock _qCall = Ui.MonoText("—", 29, true);
         private readonly TextBlock _qBadge = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Padding = new Thickness(10, 4) };
         private readonly Border _qBadgeBox = new() { CornerRadius = new CornerRadius(11) };
-        private readonly TextBox _rstS = Ui.Input("599"), _rstR = Ui.Input("599"), _name = Ui.Input(), _qth = Ui.Input();
+        private readonly TextBox _rstS = Ui.Input("599"), _rstR = Ui.Input("599");   // nur Contest; sonst stehen die Felder in _assist
         private readonly TextBox _input = Ui.Input("", "Text zum Senden (Enter) – F1…F8 Makros, Esc Stopp");
         private readonly TextBox _call = Ui.Input("", "Rufzeichen");
         private readonly Button _logBtn = Ui.Btn("Log QSO");
@@ -100,7 +100,7 @@ namespace Rtty.App
             _st.Raw += (d, list) => { if (d == DecoderId.A) _water.AddChars(list); };
             _st.Voted += v => _compare.Add(v);
             _st.Shown += sh => { _text.AddShown(sh); UpdateCallChips(); string t = new string(sh.Select(c => c.C).ToArray()); CqHeardText(t); AutoFill(t); AwardHeardText(t); DxHeardText(t); };
-            _st.Sent += t => _text.AddSent(t);
+            _st.Sent += t => { _text.AddSent(t); AssistSent(t); };
             _st.TxChanged += on => Dispatcher.UIThread.Post(() => OnTx(on));
             MainLog.Custom = s.LogFile;
             _logCalls = MainLog.Calls();
@@ -154,7 +154,7 @@ namespace Rtty.App
             // Der Rand zwischen Wasserfall und Text lässt sich ziehen (wie in CWKey); ohne gespeicherte Höhe passt sie
             // sich der Fensterhöhe an, damit auf 720p-Bildschirmen mehrere Textzeilen sichtbar bleiben.
             double wh = _s.WaterHeight > 0 ? _s.WaterHeight : 300;
-            var work = _work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,272"), RowDefinitions = new RowDefinitions($"{wh.ToString(CultureInfo.InvariantCulture)},8,*") };
+            var work = _work = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,300"), RowDefinitions = new RowDefinitions($"{wh.ToString(CultureInfo.InvariantCulture)},8,*") };
             work.RowDefinitions[0].MinHeight = 120;
             work.RowDefinitions[2].MinHeight = 110;
             Add(work, BuildMiddle(), 0);
@@ -545,7 +545,7 @@ namespace Rtty.App
 
         private Control BuildQso()
         {
-            // QSO-Assistent (kompakt: passt über die Makro-Leiste; im Contest Austausch statt Name/QTH)
+            // Im Contest die kompakte Kachel mit Austausch, sonst der gemeinsame QSO-Assistent aus CWKey (MainWindow.Assist.cs)
             // wie CWKey: kleiner Link-Knopf in Bernstein
             var qrz = new Button { Content = "QRZ.com ↗", FontSize = 12, Padding = new Thickness(8, 2), MinHeight = 0, CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, BorderBrush = Ui.B(Ui.Amber), BorderThickness = new Thickness(1), Foreground = Ui.B(Ui.AmberText), VerticalAlignment = VerticalAlignment.Center };
             qrz.Click += (_, _) => { var c = _call.Text?.Trim(); if (!string.IsNullOrEmpty(c)) OpenPath("https://www.qrz.com/db/" + Uri.EscapeDataString(c)); };
@@ -561,16 +561,16 @@ namespace Rtty.App
             _qBadgeBox.HorizontalAlignment = HorizontalAlignment.Left;
             var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), RowDefinitions = new RowDefinitions("Auto,6,Auto") };
             Add(fields, Field("RST gesendet", _rstS), 0, 0); Add(fields, Field("RST erhalten", _rstR), 0, 2);
-            _nameField = Field("Name", _name); _qthField = Field("QTH", _qth); _exchField = Field("Austausch erhalten", _exch);
-            Add(fields, _nameField, 2, 0); Add(fields, _qthField, 2, 2);
-            Grid.SetColumnSpan(_exchField, 3); Add(fields, _exchField, 2, 0);
+            var exchField = Field("Austausch erhalten", _exch);
+            Grid.SetColumnSpan(exchField, 3); Add(fields, exchField, 2, 0);
             _exch.FontFamily = Ui.Mono;
-            foreach (var b in new[] { _exch, _rstR, _name, _qth }) HookAutoFill(b);
-            var qso = new StackPanel { Spacing = 7, Children = { _qTitle, callRow, _qBadgeBox, _badges, _details, fields, _qrzStatus, _recentLink } };
-            var qCard = Ui.Card(new ScrollViewer { Content = qso, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }, new Thickness(14, 10));
-            ToolTip.SetTip(qCard, "Rufzeichen im Text anklicken übernimmt es. Strg + L loggt; im Contest F9 loggt, F10 verwirft.");
+            foreach (var b in new[] { _exch, _rstR }) HookAutoFill(b);
+            var qso = new StackPanel { Spacing = 7, Children = { _qTitle, callRow, _qBadgeBox, _details, fields, _qrzStatus } };
+            var qCard = _contestCard = Ui.Card(new ScrollViewer { Content = qso, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }, new Thickness(14, 10));
+            ToolTip.SetTip(qCard, "Rufzeichen im Text anklicken übernimmt es. F9 loggt, F10 verwirft.");
+            BuildAssist();
             UpdateAssistMode();
-            return qCard;
+            return new Panel { Children = { qCard, _assist } };
         }
 
         private static StackPanel Field(string label, TextBox box)
@@ -659,6 +659,7 @@ namespace Rtty.App
             }
             if (_st.Transmitting) UpdateMeters();
             UpdateSMeter();
+            if (_tick % 5 == 3) AssistTick(es.Acquired != 0 && es.SqOpen != 0 ? es.SnrDb : double.NaN);
             if (_tick % 2 == 0) ShowLcd();
         }
 
@@ -749,6 +750,7 @@ namespace Rtty.App
             _water.Transmitting = on;
             if (!on) { _meters.Text = ""; CqTxEnded(); }
             if (on) _text.BeginTx(); else _text.EndTx();
+            if (on) AssistTxStarts();
         }
 
         private void OnLog(string line)
@@ -798,9 +800,9 @@ namespace Rtty.App
                 .Replace("{MYNAME}", _s.MyName.ToUpperInvariant())
                 .Replace("{LOC}", _s.MyLocator.ToUpperInvariant())
                 .Replace("{CALL}", call)
-                .Replace("{NAME}", (_name.Text ?? "").ToUpperInvariant())
-                .Replace("{QTH}", (_qth.Text ?? "").ToUpperInvariant())
-                .Replace("{RST}", _rstS.Text ?? "599")
+                .Replace("{NAME}", _s.ContestMode ? "" : (_assist.OpName.Text ?? "").Trim().ToUpperInvariant())
+                .Replace("{QTH}", _s.ContestMode ? "" : (_assist.OpQth.Text ?? "").Trim().ToUpperInvariant())
+                .Replace("{RST}", RstToSend)
                 .Replace("{EXCH}", string.Join(' ', _s.ExchangeParts()))
                 .Replace("{NR}", _s.ContestNr.ToString("D3", CultureInfo.InvariantCulture));
         }
@@ -814,21 +816,13 @@ namespace Rtty.App
         {
             if (_st.Transmitting) return;
             _rxRecent.Append(text);
-            if (_rxRecent.Length > 240) _rxRecent.Remove(0, _rxRecent.Length - 240);
+            int keep = _s.ContestMode ? 240 : 2000;   // außerhalb des Contests zählt, wie oft etwas gleich gehört wurde
+            if (_rxRecent.Length > keep) _rxRecent.Remove(0, _rxRecent.Length - keep);
+            if (!_s.ContestMode) { AssistHeard(text); return; }
             if ((_call.Text ?? "").Trim().Length < 3) return;
             string recent = _rxRecent.ToString().Replace('\r', ' ').Replace('\n', ' ');
-            if (_s.ContestMode)
-            {
-                var ex = QsoParse.Exchange(recent, _s.MyCall, _s.ContestRcvdFields);
-                if (ex != null) Fill(_exch, ex);
-            }
-            else
-            {
-                var (rst, name, qth) = QsoParse.Ragchew(recent);
-                if (rst != null) Fill(_rstR, rst);
-                if (name != null) Fill(_name, name);
-                if (qth != null) Fill(_qth, qth);
-            }
+            var ex = QsoParse.Exchange(recent, _s.MyCall, _s.ContestRcvdFields);
+            if (ex != null) Fill(_exch, ex);
         }
 
         /// <summary>Feld füllen, wenn es leer ist oder schon automatisch gefüllt war (von Hand Geschriebenes bleibt).</summary>
@@ -859,7 +853,7 @@ namespace Rtty.App
 
         private void SetCall(string call)
         {
-            if (!string.Equals(call, (_call.Text ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ResetAutoFill();
+            if (_s.ContestMode && !string.Equals(call, (_call.Text ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ResetAutoFill();
             _call.Text = call;
             _qsoStart = DateTime.UtcNow;
             UpdateQso();
@@ -870,24 +864,15 @@ namespace Rtty.App
             string c = (_call.Text ?? "").Trim().ToUpperInvariant();
             _qCall.Text = c.Length > 0 ? c : "—";
             LookupStation(c.Length >= 3 ? c : "");
-            if (c.Length < 3) { _qBadgeBox.IsVisible = false; return; }
-            _qBadgeBox.IsVisible = true;
-            bool worked = _logCalls.Contains(c);
+            // „Neu im Contest“ und „DOPPELT“; außerhalb des Contests steht das im Assistenten
+            _qBadgeBox.IsVisible = _s.ContestMode && c.Length >= 3;
+            if (!_qBadgeBox.IsVisible) return;
             var ent = _st.Cty?.Lookup(c);
-            if (_s.ContestMode)
-            {
-                EnsureContest();
-                bool dupe = _contest!.IsDupe(c, _st.Rig.FreqA);
-                _qBadge.Text = (dupe ? "DOPPELT auf diesem Band" : "Neu im Contest") + (ent != null ? " · " + ent.Name : "");
-                _qBadgeBox.Background = Ui.B(dupe ? Ui.BadFill : Ui.OkFill);
-                _qBadge.Foreground = Ui.B(dupe ? Ui.Bad : Ui.Ok);
-                return;
-            }
-            // außerhalb des Contests zeigen die Schilder darunter (wie CWKey) „Neu auf …“ und „Erstes QSO“, das Land steht im QTH
-            _qBadgeBox.IsVisible = false;
-            _qBadge.Text = (worked ? "Schon im Log" : "Neu in RTTY") + (ent != null ? " · " + ent.Name : "");
-            _qBadgeBox.Background = Ui.B(worked ? Ui.ButtonBg : Color.Parse("#3A2810"));
-            _qBadge.Foreground = Ui.B(worked ? Ui.Text : Ui.Call);
+            EnsureContest();
+            bool dupe = _contest!.IsDupe(c, _st.Rig.FreqA);
+            _qBadge.Text = (dupe ? "DOPPELT auf diesem Band" : "Neu im Contest") + (ent != null ? " · " + ent.Name : "");
+            _qBadgeBox.Background = Ui.B(dupe ? Ui.BadFill : Ui.OkFill);
+            _qBadge.Foreground = Ui.B(dupe ? Ui.Bad : Ui.Ok);
         }
 
         private void UpdateCallChips()
@@ -920,12 +905,13 @@ namespace Rtty.App
             var q = new Qso
             {
                 Call = c, StartUtc = _qsoStart, EndUtc = DateTime.UtcNow, FrequencyHz = _st.Rig.FreqA, Mode = "RTTY",
-                RstSent = _rstS.Text ?? "599", RstRcvd = _rstR.Text ?? "599", Name = _name.Text ?? "", Qth = _qth.Text ?? "", StationCall = _s.MyCall,
+                RstSent = RstToSend, RstRcvd = Or599(_assist.RstRcvd.Text), Name = (_assist.OpName.Text ?? "").Trim(), Qth = (_assist.OpQth.Text ?? "").Trim(), Grid = GridToLog(),
+                StationCall = _s.MyCall,
             };
             try
             {
                 MainLog.Add(q);
-                UpdateRecentLink(); _assistCall = "";
+                UpdateRecentLink(); _assistCall = null;
                 _cq.Stop(Rtty.Tx.CqRepeat.StopReason.Logged);
                 _st.Corrector.ClearSession(); UpdateCallChips();
                 _ = UploadQsoAsync(q);
@@ -933,8 +919,9 @@ namespace Rtty.App
                 _logCalls.Add(c);
                 _st.Corrector.KnownCalls.Add(c);
                 _text.AddInfo($"· geloggt: {c} {q.FrequencyHz / 1000.0:0.0} kHz RST {q.RstSent}/{q.RstRcvd} → {MainLog.FilePath}");
-                _call.Text = ""; _name.Text = ""; _qth.Text = ""; _rstS.Text = "599"; _rstR.Text = "599";
+                _call.Text = "";
                 ResetAutoFill();
+                UpdateQso();
             }
             catch (Exception ex) { _text.AddInfo("· Logbuch: " + ex.Message); }
         }
@@ -980,7 +967,7 @@ namespace Rtty.App
             _s = res;
             _awardWin?.UseSettings(_s); _dxWin?.UseSettings(_s);
             MainLog.Custom = _s.LogFile;
-            UpdateRecentLink(); _assistCall = ""; UpdateQso();
+            UpdateRecentLink(); _assistCall = null; UpdateQso();
             StartCluster();
             try { _s.Save(); Program.LogToFile($"Einstellungen gespeichert: Frequenzanzeige {_s.FreqLook}, S-Meter {_s.MeterLook}"); }
             catch (Exception ex) { _text.AddInfo("· Einstellungen: " + ex.Message); Program.LogToFile("Einstellungen speichern: " + ex.Message); }

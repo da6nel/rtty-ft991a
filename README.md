@@ -1,6 +1,6 @@
 # RTTY · FT-991A Edition · DA6NEL
 
-**Version 1.3.1 · Windows 10/11 · mit Setup oder ohne Installation**
+**Version 1.3.2 · Windows 10/11 · mit Setup oder ohne Installation**
 
 RTTY-Programm für den **Yaesu FT-991A**: drei Decoder mit Abstimmung pro Zeichen, AFSK in DATA-LSB, CAT-Steuerung,
 Makros mit CQ-Automatik, Contest-Betrieb, Logbuch mit QRZ/HRDLog-Upload, DX-Cluster-Spots im Wasserfall,
@@ -18,6 +18,7 @@ Funkgeräte-Display und S-Meter im Bernstein-Stil, Stationsdaten der Gegenstatio
 * **S-Meter „Flachinstrument“**, beleuchtetes Bernstein-LCD, Auswahl unter ⚙ › Anzeige sofort zu sehen.
 * **Vollbild** mit F11, Fenstergröße und Platz werden gemerkt.
 * **DX-Cluster ohne Log4OM** voreingestellt, mit den Meldungen der RTTY-Skimmer.
+* **QSO-Assistent** mit deinem Log, Locator, Rapportvorschlag und Erinnerung ans Loggen.
 * **DX-Alarm** mit eigener Wunschliste (Knopf „DX“) und **Hinweis auf neue Versionen**.
 
 ## Neu in 1.2.0
@@ -82,8 +83,9 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
 * **CQ-Automatik** auf F1 (↻ oder Umschalt + F1): Pause, höchstens Rufe/Minuten, stoppt, sobald jemand antwortet.
 
 **QSO und Log**
-* **QSO-Assistent**: Rufzeichen anklicken übernimmt es. RST, Name, QTH und Contest-Austausch werden aus dem Text
-  erkannt und automatisch eingetragen (grüner Rand). Das ✕ im Rufzeichenfeld leert Rufzeichen und Assistent.
+* **QSO-Assistent**: Rufzeichen anklicken übernimmt es. RST, Name, QTH, Locator und Contest-Austausch werden aus dem Text
+  erkannt und automatisch eingetragen (grüner Rand; gestrichelt: erst einmal gehört). Bekannte Stationen kommen aus dem eigenen Log
+  (blauer Rand). „579?“ ist ein Rapportvorschlag zum Anklicken, nach 73 oder SK leuchtet LOG QSO. Das ✕ im Rufzeichenfeld leert Rufzeichen und Assistent.
 * **Stationsdaten der Gegenstation** (neu in 1.1, wie CWKey): Name, QTH und Locator von **QRZ.com** (XML-Abo nötig,
   Benutzername und Passwort unter ⚙ › Logbuch, „Prüfen“ testet die Anmeldung), Entfernung und Richtung vom eigenen
   Locator, Präfix und Kontinent, „Neu auf 80 m“, „Erstes QSO“ bzw. „Schon gearbeitet“ und **Letzte QSOs** (Klick

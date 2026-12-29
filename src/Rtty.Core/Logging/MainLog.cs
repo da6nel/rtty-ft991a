@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Rtty.Logging
@@ -48,6 +49,29 @@ namespace Rtty.Logging
         {
             call = (call ?? "").Trim().ToUpperInvariant();
             return Entries().FindAll(e => e.Call == call);
+        }
+
+        /// <summary>Frühere QSOs mit dieser Station, auch portabel (DL1ABC/P), neueste zuerst.</summary>
+        public static List<LogEntry> Before(string call)
+        {
+            string b = Base(call);
+            if (b.Length == 0) return new();
+            var l = Entries().FindAll(e => Base(e.Call) == b);
+            l.Reverse();   // bei gleicher Zeit gilt der spätere Eintrag
+            return l.OrderByDescending(e => e.Utc).ToList();
+        }
+
+        /// <summary>
+        /// Was aus früheren QSOs über die Station bekannt ist, jeweils die neueste Angabe. Der Name gilt auch für /P und /M;
+        /// QTH und Locator nur bei genau diesem Rufzeichen, denn unterwegs sind sie andere.
+        /// </summary>
+        public static (string Name, string Qth, string Grid) Known(string call)
+        {
+            string c = (call ?? "").Trim().ToUpperInvariant();
+            var all = Before(c);
+            var same = all.Where(e => e.Call == c).ToList();
+            static string First(IEnumerable<string> v) => v.FirstOrDefault(x => x.Trim().Length > 0) ?? "";
+            return (First(all.Select(e => e.Name)), First(same.Select(e => e.Qth)), First(same.Select(e => e.Locator)));
         }
 
         /// <summary>Rufzeichen ohne Zusätze: DL1ABC/P → DL1ABC, OE/DL1ABC → DL1ABC.</summary>

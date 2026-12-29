@@ -10,6 +10,8 @@ namespace Rtty
     public static class Lang
     {
         public static string T(string it, string en, string? de = null) => de ?? en;
+        /// <summary>Mit französischem Text, wie im gemeinsamen QSO-Assistenten; auch hier gilt Deutsch.</summary>
+        public static string T(string it, string en, string de, string fr) => de;
 
         /// <summary>Deutsche Zahlen (1.234,5) ohne Abhängigkeit von installierten Kulturen.</summary>
         public static readonly System.Globalization.NumberFormatInfo De = new()

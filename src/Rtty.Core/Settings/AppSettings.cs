@@ -100,19 +100,22 @@ namespace Rtty.Settings
         /// <summary>Vollbild (F11).</summary>
         public bool FullScreen { get; set; }
 
+        /// <summary>Die mitgelieferten Makros geben den Rapport aus „RST gesendet“ (einmalige Umstellung in 1.3.2).</summary>
+        public bool MacrosUseRst { get; set; }
+
         public static List<Macro> DefaultMacros() => new()
         {
             // Ebene 1 · Standard
             new() { Label = "CQ", Text = "\nCQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} PSE K\n" },
             new() { Label = "{MYCALL}", Text = "{MYCALL} {MYCALL} " },
-            new() { Label = "599", Text = "\n{CALL} DE {MYCALL} UR 599 599 {NAME} {NAME} BK\n" },
+            new() { Label = "599", Text = "\n{CALL} DE {MYCALL} UR {RST} {RST} {NAME} {NAME} BK\n" },
             new() { Label = "73", Text = "\n{CALL} TU 73 DE {MYCALL} SK\n" },
             new() { Label = "Antwort", Text = "\n{CALL} {CALL} DE {MYCALL} {MYCALL} K\n" },
-            new() { Label = "Rapport", Text = "\n{CALL} DE {MYCALL} TNX FER CALL UR RST 599 599 NAME {MYNAME} {MYNAME} QTH {LOC} {LOC} HW? {CALL} DE {MYCALL} K\n" },
+            new() { Label = "Rapport", Text = "\n{CALL} DE {MYCALL} TNX FER CALL UR RST {RST} {RST} NAME {MYNAME} {MYNAME} QTH {LOC} {LOC} HW? {CALL} DE {MYCALL} K\n" },
             new() { Label = "AGN?", Text = " AGN? AGN? " },
             new() { Label = "QRZ?", Text = "\nQRZ? DE {MYCALL} K\n" },
             // Ebene 2 · Ragchew
-            new() { Label = "Begrüßung", Text = "\n{CALL} DE {MYCALL} GOOD DAY DR {NAME} TNX FER CALL UR RST 599 599\n" },
+            new() { Label = "Begrüßung", Text = "\n{CALL} DE {MYCALL} GOOD DAY DR {NAME} TNX FER CALL UR RST {RST} {RST}\n" },
             new() { Label = "Name/QTH", Text = "MY NAME {MYNAME} {MYNAME} QTH {LOC} {LOC}\n" },
             new() { Label = "Station", Text = "RIG FT-991A PWR 100W ANT DIPOLE SOFT RTTY FT-991A EDITION\n" },
             new() { Label = "Wetter", Text = "WX HR CLOUDY TEMP 5C\n" },
@@ -287,6 +290,13 @@ namespace Rtty.Settings
             var def = DefaultMacros();
             while (s.Macros.Count < MacroCount) s.Macros.Add(def[s.Macros.Count]);
             s.MacroBank = Math.Clamp(s.MacroBank, 0, BankCount - 1);
+            // bis 1.3.1 sendeten die mitgelieferten Makros fest „599“: einmal auf {RST} umstellen, selbst geänderte bleiben
+            if (!s.MacrosUseRst)
+            {
+                foreach (int i in new[] { 2, 5, 8 })
+                    if (s.Macros[i].Text == def[i].Text.Replace("{RST} {RST}", "599 599")) s.Macros[i].Text = def[i].Text;
+                s.MacrosUseRst = true;
+            }
             return s;
         }
 

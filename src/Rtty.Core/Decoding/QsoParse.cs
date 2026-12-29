@@ -1,4 +1,4 @@
-// RTTY · FT-991A Edition · DA6NEL — Austausch, RST, Name und QTH aus dem dekodierten Text lesen (wie der QSO-Assistent in CWKey)
+// RTTY · FT-991A Edition · DA6NEL — Contest-Austausch aus dem dekodierten Text lesen; Rapport, Name, QTH und Locator liest QsoAssist/QsoFacts
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System;
@@ -38,23 +38,6 @@ namespace Rtty.Decoding
                 if (parts.Count >= Math.Clamp(fields, 1, 3)) return string.Join(' ', parts);
             }
             return null;
-        }
-
-        /// <summary>Gegebene RST, Name und QTH aus einem normalen QSO („UR RST 579 579 NAME PETER QTH DRESDEN“).</summary>
-        public static (string? Rst, string? Name, string? Qth) Ragchew(string text)
-        {
-            var w = Words(text);
-            string? rst = null, name = null, qth = null;
-            for (int i = 0; i < w.Count - 1; i++)
-            {
-                string a = w[i], b = w[i + 1];
-                if ((a == "RST" || a == "UR") && Rst.IsMatch(b)) rst = b;
-                else if ((a == "NAME" || a == "OP") && b != "IS" && b.All(char.IsLetter) && b.Length >= 2) name = b;
-                else if (a == "NAME" && b == "IS" && i + 2 < w.Count && w[i + 2].All(char.IsLetter)) name = w[i + 2];
-                else if (a == "QTH" && b != "IS" && b.All(char.IsLetter) && b.Length >= 2) qth = b;
-                else if (a == "QTH" && b == "IS" && i + 2 < w.Count && w[i + 2].All(char.IsLetter)) qth = w[i + 2];
-            }
-            return (rst, name, qth);
         }
 
         private static List<string> Words(string text) => Word.Matches(text.ToUpperInvariant()).Select(m => m.Value).ToList();

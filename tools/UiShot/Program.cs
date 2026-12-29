@@ -1,5 +1,5 @@
 // RTTY · FT-991A Edition · DA6NEL — Bildschirmfotos ohne Funkgerät und Bildschirm:
-//   dotnet run -c Release --project tools/UiShot -- <Zielordner>
+//   dotnet run -c Release --project tools/UiShot -- <Zielordner> [assistent]
 // Läuft mit eigenem Einstellungsordner (XDG_CONFIG_HOME wird umgebogen) und ohne Netz.
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
@@ -27,6 +27,7 @@ sealed class FakeRig : RigBase
     public FakeRig() { Connected = Ready = true; Device = "FT-991A"; Status = "FT-991A bereit"; FreqA = 14_085_000; ModeCode = '8'; RxDbm = -63; FilterHz = 500; PowerW = 50; }
     public void Tx(bool on) { Trx = on; TxPowerW = on ? 50 : double.NaN; TxSwr = on ? 1.3 : double.NaN; TxAlc = on ? 0.1 : double.NaN; Changed(); }
     public override void Start() { }
+    public void Level(float dbm) { RxDbm = dbm; Changed(); }
     public override Task<bool> SetFreqAsync(long hz) { FreqA = hz; Changed(); return Task.FromResult(true); }
     public override Task<bool> SetDataLsbAsync() => Task.FromResult(true);
     public override Task<bool> SetPttAsync(bool tx) => Task.FromResult(false);
@@ -63,6 +64,55 @@ static class Shot
         return (w, rig);
     }
 
+    /// <summary>QSO-Assistent im Ablauf: aus dem Log, aus dem Text, Vorschlag, 73, Loggen, nächste Station, Contest.</summary>
+    static void Assist(AppSettings s, string dir, string home)
+    {
+        s.QrzLookupOn = false; s.LogFile = Path.Combine(home, "log.adi"); s.AwardOn = false; s.ContestFile = Path.Combine(home, "contest.adi"); s.MyName = "DANIEL";
+        Rtty.Logging.MainLog.Custom = s.LogFile;
+        void L(long hz, int m, int d, string q, string g) { var t = new DateTime(2026, m, d, 18, 42, 0, DateTimeKind.Utc); Rtty.Logging.MainLog.Add(new Rtty.Logging.Qso { Call = "DL1ABC", FrequencyHz = hz, StartUtc = t, EndUtc = t, Name = "PETER", Qth = q, Grid = g }); }
+        L(3_585_000, 9, 3, "", ""); L(3_585_000, 10, 9, "DRESDEN", "JO61UB"); L(7_045_000, 11, 14, "DRESDEN", "");
+        var (w, rig) = Open(s, 1490, 830);
+        var a = (QsoAssist.QsoAssistant)Get(w, "_assist")!; var call = (TextBox)Get(w, "_call")!; var log = (Button)Get(w, "_logBtn")!; var view = Get(w, "_text")!;
+        void Hear(string t) { Call(view, "AddShown", t.Select(c => new Rtty.Decoding.ShownChar { C = c, Original = c }).ToList()); Call(w, "AutoFill", t); Pump(150); }
+        void Ticks() { ((System.Collections.IList)Get(w, "_signal")!).Clear(); for (int i = 0; i < 9; i++) Call(w, "AssistTick", 20.0); Pump(100); }
+        void Click(Button b) { b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump(200); }
+        string F() => $"{a.RstSent.Text}/{a.RstRcvd.Text} {a.OpName.Text}|{a.OpQth.Text}|{a.OpGrid.Text}";
+        string Send(string t) => (string)Call(w, "Expand", t)!;
+
+        call.Text = "DL1ABC"; Pump(300);
+        Check(F() == "599/599 PETER|DRESDEN|JO61UB", "Assistent: Name, QTH und Locator aus dem Log: " + F());
+        Save(w, dir, "assistent-1-log");
+        Call(w, "OpenLogbook", "DL1ABC"); Pump(300); Check(((TextBox)Get(Get(w, "_logbook")!, "_search")!).Text == "DL1ABC", "Logbuch zeigt nur diese Station"); ((Window)Get(w, "_logbook")!).Close(); Pump(100);
+
+        Hear("\r\nDA6NEL DE OE1XYZ OE1XYZ K\r\n"); Call(w, "SetCall", "OE1XYZ"); Pump(300);
+        Check(F() == "599/599 ||", "neue Station: Felder leer: " + F());
+        Hear("DA6NEL DE OE1XYZ TNX FER CALL\r\nUR RST TOO 599\r\nNAME CHRIS CHRIS CHRIS\r\nQTH BAD ISCHL\r\nLOC JN67TR\r\nHW?\r\n");
+        Check(F() == "599/599 CHRIS|BAD ISCHL|JN67TR", "aus dem Text: " + F());
+        rig.Level(-85); Ticks(); var sug = (Button)Get(a, "_suggest")!;
+        Check(sug.IsVisible && a.RstSent.Text == "599", "Vorschlag steht nur als Knopf da");
+        Save(w, dir, "assistent-2-qso");
+        Click(sug); Check(a.RstSent.Text == "579" && Send("UR {RST} {NAME}") == "UR 579 CHRIS", "Klick übernimmt 579, Makro sendet 579");
+        Call(w, "SetBank", 1); Pump(300); Check(F().StartsWith("579/599 CHRIS|BAD"), "Makro-Ebene gewechselt: alles bleibt"); Call(w, "SetBank", 0); Pump(200);
+        Hear("73 73\r\n"); Ticks(); Check(log.Effect == null, "73 vor der eigenen Sendung: keine Erinnerung");
+        Call(w, "AssistTxStarts"); Call(w, "AssistSent", "OE1XYZ DE DA6NEL UR 579 579 BK"); Ticks(); Check(log.Effect == null, "mitten im QSO: keine Erinnerung");
+        Hear("\r\nR R TNX FER QSO DANIEL\r\n73 73 DA6NEL DE OE1XYZ SK\r\n"); Ticks();
+        Check(log.Effect != null, "nach 73 leuchtet LOG QSO"); Save(w, dir, "assistent-3-73");
+        Call(w, "LogQso"); Pump(300); Ticks();
+        var e = Rtty.Logging.MainLog.Entries()[^1];
+        Check(e.Call == "OE1XYZ" && e.RstSent == "579" && e.Name == "CHRIS" && e.Qth == "BAD ISCHL" && e.Locator == "JN67TR", $"geloggt: {e.Call} {e.RstSent} {e.Name} {e.Qth} {e.Locator}");
+        Check(log.Effect == null && F() == "599/599 ||", "nach dem Loggen: leer, Rapport wieder 599: " + F());
+
+        call.Text = "PA7RA"; Pump(200); a.OpName.Text = "RIEN"; Pump(100); Hear("DE PA7RA NAME PIET PIET\r\n");
+        Check(a.OpName.Text == "RIEN", "von Hand Geschriebenes bleibt");
+        Call(w, "SetCall", "DL1ABC"); Pump(200); Check(F() == "599/599 PETER|DRESDEN|JO61UB", "nächste Station per Klick: " + F());
+
+        call.Text = ""; Pump(100); Call(w, "SetBank", 2); Pump(200); Call(w, "SetCall", "OK2PVF"); Pump(200); Hear("DA6NEL 599 042 042 "); Ticks();
+        Check(!a.IsVisible && ((TextBox)Get(w, "_exch")!).Text == "042" && Send("{RST}") == "599", "Contest: eigene Kachel mit Austausch wie bisher");
+        Save(w, dir, "assistent-4-contest");
+        Call(w, "ContestLogNext"); Pump(200); Check(Rtty.Logging.MainLog.Entries()[^1].Call == "OK2PVF" && ((TextBox)Get(w, "_exch")!).Text == "", "Contest: F9 loggt und leert");
+        w.Close(); Pump(100); Rtty.Logging.MainLog.Custom = "";
+    }
+
     static int Main(string[] args)
     {
         string dir = Path.GetFullPath(args.Length > 0 ? args[0] : "shots");
@@ -73,6 +123,8 @@ static class Shot
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().SetupWithoutStarting();
 
         AppSettings S() => new() { MyCall = "DA6NEL", MyLocator = "JO60PU", ClusterOn = false, AwardRbn = false, DxAlertRbn = false, MeterLook = 4, Link = CatLink.None };
+
+        if (args.Length > 1 && args[1] == "assistent") { Assist(S(), dir, home); return _bad == 0 ? 0 : 1; }   // nur der QSO-Assistent
 
         // Fenster 1490 px breit (1920 px bei etwa 130 % Skalierung), Flachinstrument, DX-Alarm
         var s1 = S(); s1.DxAlertList = "3Y0K  Bouvet\nVP8*  Falkland";
@@ -109,7 +161,7 @@ static class Shot
         Call(w, "ShowUpdateBar", true); Save(w, dir, "update-leiste"); Call(w, "ShowUpdateBar", false); Save(w, dir, "update-spaeter");
 
         // Logbuch: abgedunkelt
-        Call(w, "OpenLogbook"); Pump(300);
+        Call(w, "OpenLogbook", new object?[] { null }); Pump(300);
         var dim = (Control)Get(w, "_dim")!;
         Check(dim.IsVisible, "Logbuch dunkelt das Hauptfenster ab"); Save(w, dir, "abgedunkelt-logbuch");
         ((Window)Get(w, "_logbook")!).Close(); Pump(200);
@@ -137,6 +189,7 @@ static class Shot
         // DX-Fenster
         Call(w, "OpenDxWindow"); Pump(300); Save((Window)Get(w, "_dxWin")!, dir, "dx-fenster");
         w.Close(); Pump(100);
+        Check(!File.ReadAllText(Path.Combine(AppSettings.Folder, "rtty-log.txt")).Contains("FEHLER"), "Protokoll sauber nach Fenster 1");
         var saved = AppSettings.FromJson(File.ReadAllText(AppSettings.FilePath));
         Check(saved.WinW == 1490 && saved.WinH == 830, $"Fenstergröße gespeichert ({saved.WinW}×{saved.WinH})");
 
@@ -153,12 +206,15 @@ static class Shot
         Check(now.ClusterHost == ClusterPreset.Default.Host && now.ClusterLocalChecked, "Cluster von Log4OM auf öffentlich umgestellt");
         w.Close();
 
+        Assist(S(), dir, home);
+
         // ohne Rufzeichen: kein Cluster, kein Senden
         var s4 = S(); s4.MyCall = ""; s4.ClusterOn = true;
         (w, _) = Open(s4, 1400, 880);
         Check(Get(w, "_cluster") == null && !(bool)Call(w, "TxAllowed")!, "ohne Rufzeichen: kein Cluster, kein Senden");
         w.Close();
-        Check(!File.ReadAllText(Path.Combine(AppSettings.Folder, "rtty-log.txt")).Contains("FEHLER"), "kein Fehler im Protokoll");
+        var bad = File.ReadAllLines(Path.Combine(AppSettings.Folder, "rtty-log.txt")).Where(x => x.Contains("FEHLER")).ToList();
+        Check(bad.Count == 0, "kein Fehler im Protokoll " + string.Join(" / ", bad));
         try { Directory.Delete(home, true); } catch { }
         return _bad == 0 ? 0 : 1;
     }

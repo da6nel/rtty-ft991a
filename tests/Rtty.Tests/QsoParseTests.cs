@@ -15,12 +15,5 @@ namespace Rtty.Tests
         [InlineData("CQ TEST DE DA6NEL DA6NEL K F5GKW F5GKW", 1, null)]
         [InlineData("DA6NEL 599", 1, null)]
         public void Austausch(string text, int fields, string? expected) => Assert.Equal(expected, QsoParse.Exchange(text, "DA6NEL", fields));
-
-        [Fact]
-        public void Ragchew()
-        {
-            var (rst, name, qth) = QsoParse.Ragchew("R TNX FER CALL UR RST 579 579 NAME PETER QTH DRESDEN HW?");
-            Assert.Equal("579", rst); Assert.Equal("PETER", name); Assert.Equal("DRESDEN", qth);
-        }
     }
 }
