@@ -16,12 +16,17 @@ foreach ($f in 'rttyeng.dll', 'portaudio.dll', 'LICENSE.txt') { if (!(Test-Path 
 $u = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B4E0B1C7-5B0F-4C0E-9B0A-2F5D6C1E7A91}_is1'
 "Programmliste: $($u.DisplayName) | $($u.Publisher) | $($u.DisplayVersion)"
 
+# Der Bau-Rechner hat nur 1024x768, das Fenster braucht aber mindestens 1100 Punkte Breite
+Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Ri, B; } [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }'
 $scr = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 function Shot($name) {
   $b = New-Object Drawing.Bitmap $scr.Width, $scr.Height
   [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$Shots\$name.png")
+  # leeres Fenster erkennen: die Oberfläche hat viele verschiedene Farben
+  $f = @{}; for ($x = 300; $x -lt $scr.Width - 300; $x += 7) { for ($y = 150; $y -lt $scr.Height - 150; $y += 7) { $f[$b.GetPixel($x, $y).ToArgb()] = 1 } }
+  Write-Host "Bild ${name}: $($f.Count) Farben"; if ($f.Count -lt 40) { throw "Bild $name ist leer" }
 }
 function Rect($h) { $r = New-Object W+R; [void][W]::GetWindowRect($h, [ref]$r); $r }
 $app = Start-Process $l.TargetPath -PassThru
