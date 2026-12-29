@@ -4,6 +4,7 @@ Windows warnt beim Setup, weil es nicht signiert ist: „Weitere Informationen�
 
 **Behoben in 1.3.1**
 * Im Vollbild minimiert und über die Windows-Leiste zurückgeholt, blieb das Fenster stehen und zeigte nichts mehr an.
+* Der Knopf „–“ im Vollbild ist entfernt. Minimieren geht weiter über das Symbol in der Windows-Leiste oder mit Windows + D.
 
 **Neu in 1.3.0**
 * **Installationsassistent** mit Desktop-Verknüpfung, Startmenü-Eintrag und Deinstallation. CWKey und RTTY lassen sich nebeneinander installieren.

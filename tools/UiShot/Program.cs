@@ -95,7 +95,7 @@ static class Shot
 
         // Vollbild per F11
         w.KeyPress(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null); Pump(300);
-        Check(w.WindowState == WindowState.FullScreen && ((Control)Get(w, "_minBtn")!).IsVisible, "F11 schaltet Vollbild ein");
+        Check(w.WindowState == WindowState.FullScreen, "F11 schaltet Vollbild ein");
         w.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Pump(100);
         Check(w.WindowState == WindowState.FullScreen, "Esc beendet das Vollbild nicht");
         Check(Math.Abs(meter.Bounds.Width - mw) < 1, "S-Meter im Vollbild gleich breit");

@@ -95,14 +95,6 @@ jobs:
         with:
           name: RTTY-FT991A-Setup
           path: dist-installer/RTTY-FT991A-Setup.exe
-      - name: Einfrieren mit 1.3.0-test nachstellen
-        shell: pwsh
-        run: |
-          curl.exe -sSL -o alt.zip https://github.com/da6nel/rtty-ft991a/releases/download/v1.3.0-test/RTTY-FT991A-win-x64.zip
-          Expand-Archive alt.zip alt
-          $exe = (Get-ChildItem alt -Recurse -Filter RTTY-FT991A.exe | Select-Object -First 1).FullName
-          ./packaging/windows/fenster-pruefen.ps1 -Exe $exe -NurZeigen
-          Remove-Item -Recurse -Force "$env:APPDATA\RTTY-FT991A"
       - name: Setup ausprobieren
         shell: pwsh
         run: ./packaging/windows/setup-pruefen.ps1 -Setup dist-installer/RTTY-FT991A-Setup.exe -Shots shots

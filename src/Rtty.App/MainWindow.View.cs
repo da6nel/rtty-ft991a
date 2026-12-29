@@ -26,23 +26,20 @@ namespace Rtty.App
         // ================================================================ Vollbild
         // Titelzeile und Windows-Leiste verschwinden; Esc bleibt allein für den Sende-Stopp.
 
-        private Button _fullBtn = null!, _minBtn = null!, _updateBtn = null!;
+        private Button _fullBtn = null!, _updateBtn = null!;
         private TextBlock _fullText = null!;
         private Grid _headRight = null!;
         private bool _full;
         private WindowState _beforeFull = WindowState.Normal;
         private (double w, double h, PixelPoint pos)? _normalBounds;
 
-        /// <summary>Mittlere Zeile oben rechts: ON AIR, Update, Minimieren (nur im Vollbild), Vollbild.</summary>
+        /// <summary>Mittlere Zeile oben rechts: ON AIR, Update, Vollbild.</summary>
         private Control BuildWindowButtons()
         {
             _fullText = new TextBlock { Text = "VOLLBILD BEENDEN", FontFamily = Ui.Mono, FontSize = 11, Foreground = Ui.B(Ui.AmberText), Margin = new Thickness(6, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
             _fullBtn = Ui.IconBtn("maximize");
             _fullBtn.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { Ui.Icon("maximize", 14), _fullText } };
             _fullBtn.Click += (_, _) => SetFullScreen(!_full);
-            _minBtn = Ui.IconBtn("minus");
-            ToolTip.SetTip(_minBtn, "Minimieren (das Programm läuft weiter)");
-            _minBtn.Click += (_, _) => WindowState = WindowState.Minimized;
             _updateBtn = Ui.IconBtn("download");
             _updateBtn.IsVisible = false;
             Ui.SetLed(_updateBtn, true);
@@ -53,7 +50,7 @@ namespace Rtty.App
             return new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-                Children = { _onAir, _updateBtn, _minBtn, _fullBtn },
+                Children = { _onAir, _updateBtn, _fullBtn },
             };
         }
 
@@ -92,7 +89,6 @@ namespace Rtty.App
             Ui.SetLed(_fullBtn, _full);
             // „Vollbild beenden“ nur, wenn oben rechts Platz ist, sonst bleibt es beim Symbol
             _fullText.IsVisible = _full && _headRight != null && _headRight.Bounds.Width >= 330;
-            _minBtn.IsVisible = _full;
             ToolTip.SetTip(_fullBtn, _full ? "Vollbild beenden (F11)" : "Vollbild (F11)");
         }
 
