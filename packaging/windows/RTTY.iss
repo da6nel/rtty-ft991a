@@ -1,5 +1,5 @@
 ﻿; RTTY · FT-991A Edition · DA6NEL — Installationsassistent für Windows (Inno Setup 6), nach packaging/windows/CWKey.iss
-; iscc /DMyVersion=1.3.0 /DMyLabel=1.3.0-test /DSrcDir=<Ordner mit dem fertigen Programm> packaging\windows\RTTY.iss
+; iscc /DMyVersion=1.3.2 /DMyLabel=1.3.2-test /DSrcDir=<Ordner mit dem fertigen Programm> packaging\windows\RTTY.iss
 ; SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef MyVersion
