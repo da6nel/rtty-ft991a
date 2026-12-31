@@ -1,5 +1,6 @@
 // RTTY · FT-991A Edition · DA6NEL — Bildschirmfotos ohne Funkgerät und Bildschirm:
-//   dotnet run -c Release --project tools/UiShot -- <Zielordner> [assistent]
+//   dotnet run -c Release --project tools/UiShot -- <Zielordner> [assistent|readme]
+// „readme“ macht die Bilder für docs/bilder (doppelte Auflösung), mit RTTY_WAV=<Mitschnitt aus testdata> auch mit echtem Signal.
 // Läuft mit eigenem Einstellungsordner (XDG_CONFIG_HOME wird umgebogen) und ohne Netz.
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
@@ -48,11 +49,27 @@ static class Shot
         while (DateTime.UtcNow < end) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Thread.Sleep(10); }
     }
 
-    static void Save(Window w, string dir, string name) { Pump(150); w.CaptureRenderedFrame()!.Save(Path.Combine(dir, name + ".png")); }
+    static bool _big;
+
+    /// <summary>Doppelte Auflösung für die Bilder in docs/bilder (vor Show aufrufen).</summary>
+    static void Big(Window w)
+    {
+        if (!_big) return;
+        var impl = w.PlatformImpl!;
+        for (var t = impl.GetType(); t != null; t = t.BaseType) t.GetField("<RenderScaling>k__BackingField", Any)?.SetValue(impl, 2.0);
+        (typeof(TopLevel).Assembly.GetType("Avalonia.Platform.ITopLevelImpl")!.GetProperty("ScalingChanged", Any)!.GetValue(impl) as Action<double>)?.Invoke(2);
+    }
+
+    static void Save(Window w, string dir, string name)
+    {
+        Pump(150);
+        w.CaptureRenderedFrame()!.Save(Path.Combine(dir, name + ".png")); }
 
     static (MainWindow w, FakeRig rig) Open(AppSettings s, double width, double height)
     {
+        if (_big) s.MyLocator = "JO60";
         var w = new MainWindow(s) { Width = width, Height = height };
+        Big(w);
         Set(w, "_updateNext", DateTime.MaxValue);   // keine Anfrage bei GitHub
         w.Show();
         Pump(200);
@@ -113,6 +130,24 @@ static class Shot
         w.Close(); Pump(100); Rtty.Logging.MainLog.Custom = "";
     }
 
+    /// <summary>Bilder für README und docs/bilder.</summary>
+    static void Readme(AppSettings s, string dir, string home)
+    {
+        _big = true;
+        s.QrzLookupOn = false; s.LogFile = Path.Combine(home, "leer.adi"); s.ContestFile = Path.Combine(home, "leer-contest.adi"); s.AwardOn = true; s.MeterLook = 1;
+        Rtty.Logging.MainLog.Custom = s.LogFile;
+        var (w, rig) = Open(s, 1600, 900);
+        _ = rig.SetFreqAsync(3_591_500); rig.Level(-73); Call(w, "UpdateRig");
+        ((RttySpots)Get(w, "_awardSpots")!).Add(new ClusterSpot(3_586_100, "DA0WWA", "DL8LAS", "RTTY 17 dB", DateTime.UtcNow), "Cluster"); Call(w, "AwardTick");
+        Pump(22000); Call(w, "SetCall", "DK3NU"); Pump(3000); for (int i = 0; i < 10; i++) Call(w, "Tick"); Save(w, dir, "hauptfenster");
+        Call(w, "SetBank", 2); Pump(14000); Call(w, "SetCall", "S53P"); Pump(500); Save(w, dir, "contest");
+        _ = (Task)Call(w, "OpenSettings", new object?[] { null })!; Pump(300);
+        var set = (SettingsWindow)w.OwnedWindows.First(x => x is SettingsWindow);
+        ((TabControl)set.GetVisualDescendants().First(x => x is TabControl)).SelectedIndex = 7; ((ComboBox)Get(set, "_meterLook")!).SelectedIndex = 4; Pump(600); Save(set, dir, "anzeige"); set.Close(); Pump(200);
+        w.Close(); Pump(100);
+        var info = new InfoWindow(); Big(info); info.Show(); Save(info, dir, "info"); info.Close();
+    }
+
     static int Main(string[] args)
     {
         string dir = Path.GetFullPath(args.Length > 0 ? args[0] : "shots");
@@ -125,6 +160,8 @@ static class Shot
         AppSettings S() => new() { MyCall = "DA6NEL", MyLocator = "JO60PU", ClusterOn = false, AwardRbn = false, DxAlertRbn = false, MeterLook = 4, Link = CatLink.None };
 
         if (args.Length > 1 && args[1] == "assistent") { Assist(S(), dir, home); return _bad == 0 ? 0 : 1; }   // nur der QSO-Assistent
+
+        if (args.Length > 1 && args[1] == "readme") { Readme(S(), dir, home); Environment.SetEnvironmentVariable("RTTY_WAV", null); Assist(S(), dir, home); return _bad == 0 ? 0 : 1; }
 
         // Fenster 1490 px breit (1920 px bei etwa 130 % Skalierung), Flachinstrument, DX-Alarm
         var s1 = S(); s1.DxAlertList = "3Y0K  Bouvet\nVP8*  Falkland";

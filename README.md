@@ -12,14 +12,17 @@ Funkgeräte-Display und S-Meter im Bernstein-Stil, Stationsdaten der Gegenstatio
 
 ![Hauptfenster](docs/bilder/hauptfenster.png)
 
-## Neu in 1.3.0
+## Neu in 1.3.2
 
+* **QSO-Assistent:** zeigt aus deinem Log, wann ihr zuletzt gefunkt habt, trägt Name, QTH und Locator ein, schlägt den
+  Rapport vor und erinnert nach 73 ans Loggen.
 * **Installationsassistent** mit Desktop-Verknüpfung und neues **Logo**.
 * **S-Meter „Flachinstrument“**, beleuchtetes Bernstein-LCD, Auswahl unter ⚙ › Anzeige sofort zu sehen.
 * **Vollbild** mit F11, Fenstergröße und Platz werden gemerkt.
 * **DX-Cluster ohne Log4OM** voreingestellt, mit den Meldungen der RTTY-Skimmer.
-* **QSO-Assistent** mit deinem Log, Locator, Rapportvorschlag und Erinnerung ans Loggen.
 * **DX-Alarm** mit eigener Wunschliste (Knopf „DX“) und **Hinweis auf neue Versionen**.
+
+![QSO-Assistent: aus dem Log, aus dem Text, Erinnerung ans Loggen](docs/bilder/assistent.png)
 
 ## Neu in 1.2.0
 
@@ -73,7 +76,7 @@ Einstellungen und Logbuch liegen in `%APPDATA%\RTTY-FT991A`, Contest-Logs in `Do
   **CONNECTING**. Beim Senden wird die Beleuchtung rötlich und zeigt **ON AIR, Leistung, SWR und Sendezeit**. Klick auf eine Ziffer setzt den Abstimmschritt (Strich darunter), das Mausrad neben den Ziffern stimmt
   in diesem Schritt ab, über einer Ziffer in genau dieser Stelle. Rechtsklick rundet ab dort (3.591.270 → 3.591.000).
 * **S-Meter** neben der Frequenz, oben und unten bündig mit dem Frequenzfeld: **Zeiger** (hinterleuchtetes
-  Bernstein-Instrument, voreingestellt), **LCD-Segmente**, **Nacht-Glas** oder aus. Empfang: S-Stufe vom FT-991A (SM0).
+  Bernstein-Instrument, voreingestellt), **LCD-Segmente**, **Nacht-Glas**, **Flachinstrument** (waagerechte Skala) oder aus. Empfang: S-Stufe vom FT-991A (SM0).
   Senden: Leistung, SWR und ALC (RM5, RM6, RM4).
 
 **Senden**
@@ -149,6 +152,7 @@ Belegt CWKey oder ein anderes Programm den COM-Port schon, „Hamlib rigctld“ 
 | Strg + 1 / 2 / 3 | Makro-Ebene wechseln |
 | F9 / F10 (Contest) | QSO loggen und weiter / verwerfen |
 | Strg + L | QSO ins Logbuch |
+| F11 | Vollbild an/aus |
 | Esc | Senden und CQ-Automatik sofort stoppen |
 | Rufzeichen im Text anklicken | in den QSO-Assistenten übernehmen |
 
@@ -222,7 +226,7 @@ cmake -S native -B build-win -DCMAKE_TOOLCHAIN_FILE=$PWD/native/mingw-w64.cmake 
 dotnet publish src/Rtty.App -c Release -r win-x64 -p:RttyEngDir=build-win
 ```
 
-Bildschirmfotos ohne Funkgerät: `dotnet run -c Release --project tools/UiShot -- shots`.
+Bildschirmfotos ohne Funkgerät: `dotnet run -c Release --project tools/UiShot -- shots` (mit `readme` am Ende: Bilder für `docs/bilder`).
 GitHub Actions baut bei jedem Push das Setup und die zip-Datei (`.github/workflows/build.yml`). Alte Testversionen räumt der
 Workflow „Aufräumen“ weg (`.github/workflows/aufraeumen.yml`, nur von Hand: Actions › Aufräumen › Run workflow).
 
